@@ -13,6 +13,7 @@ jobs:
         python: ["3.9", "3.13"]
         exclude:                          # the newest Ubuntu no longer offers 3.9
           - {os: ubuntu-latest, python: "3.9"}
+          - {os: macos-latest, python: "3.9"}      # Mac machines are scarce; one is enough
         include:
           - {os: ubuntu-24.04, python: "3.9"}
     runs-on: ${{ matrix.os }}
