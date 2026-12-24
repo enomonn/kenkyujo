@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kenkyujo の使い方</title>
+<style>
+:root { --ink:#14243a; --soft:#566676; --navy:#1b3a63; --line:#dfe5ea; --bg:#f4f6f8; --amber:#dc9a1c; }
+* { box-sizing:border-box; } html { scroll-behavior:smooth; }
+body { margin:0; font-family:"BIZ UDPGothic","Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif; line-height:1.85; color:var(--ink); background:#fff; }
+.wrap { max-width:62rem; margin:0 auto; padding:0 1.4rem; display:grid; grid-template-columns:12.5rem minmax(0,1fr); gap:3rem; }
+header { background:var(--navy); color:#fff; padding:2.6rem 0 2.4rem; margin-bottom:2.4rem; } header .wrap { display:block; } h1 { margin:0 0 .4rem; font-size:1.9rem; line-height:1.4; } header p { margin:0; max-width:44rem; opacity:.92; }
+nav { position:sticky; top:1.2rem; align-self:start; font-size:.93rem; } nav a { display:block; padding:.32rem 0; color:var(--soft); text-decoration:none; } nav a:hover { color:var(--navy); text-decoration:underline; }
+h2 { font-size:1.45rem; line-height:1.45; margin:3.4rem 0 .8rem; padding-top:.4rem; } main > section:first-child h2 { margin-top:0; } h3 { font-size:1.1rem; margin:2rem 0 .4rem; }
+p { margin:.7rem 0; } ol, ul { padding-left:1.5rem; } li + li { margin-top:.4rem; } a { color:#2563b8; }
+img { width:100%; border:1px solid var(--line); border-radius:8px; margin:.9rem 0 .4rem; display:block; } figure { margin:0; } figcaption { color:var(--soft); font-size:.9rem; margin-bottom:1.4rem; }
+.note { border-left:5px solid var(--amber); background:var(--bg); padding:.7rem 1.1rem; margin:1.1rem 0; } .note p { margin:.3rem 0; }
+table { border-collapse:collapse; width:100%; margin:1rem 0; } th, td { border-bottom:1px solid var(--line); padding:.6rem .8rem .6rem 0; text-align:left; vertical-align:top; } th { white-space:nowrap; }
+code { background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:.05rem .4rem; font-size:.92em; overflow-wrap:anywhere; } b { font-weight:700; }
+footer { border-top:1px solid var(--line); margin-top:4rem; padding:1.4rem 0 3rem; color:var(--soft); font-size:.9rem; }
+@media (max-width:760px) { .wrap { grid-template-columns:minmax(0,1fr); gap:0; } nav { position:static; margin-bottom:2.4rem; border-bottom:1px solid var(--line); padding-bottom:1rem; } }
+@media print { nav { display:none; } .wrap { display:block; max-width:none; } header { color:#000; background:none; padding:0; } }
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Kenkyujo の使い方</h1><p>複数のAIに役を分けて、「案を考える・作る・弱点を探す・判定する」を順番に進めるソフト。1つのAIに聞いて終わるより、間違いと見落としに気づきやすい。</p></div></header>
+<div class="wrap">
+<nav aria-label="目次"><a href="#open">開く</a><a href="#first">最初の10分</a><a href="#materials">資料と、見せる相手</a><a href="#revise">直しに回す</a><a href="#save">成果を保存する</a><a href="#places">画面の場所</a><a href="#data">データと控え</a><a href="#trouble">困ったとき</a><a href="#limits">できないこと</a><a href="#license">使ってよい範囲</a></nav>
+<main>
+<section id="open"><h2>開く</h2>
+<h3>Windows</h3>
+<ol><li>ダウンロードしたzipを右クリックして<b>「すべて展開」</b>を選ぶ。zipの中から直接開くと動かない。</li><li>展開したフォルダの中の<b>Kenkyujo.bat</b>をダブルクリックする。</li><li>ブラウザに研究所の画面が出る。黒い窓は一瞬で消えてよい。</li></ol>
+<p>ほかに入れる物はない。終わるときは、画面の右上の「設定」から「ソフトを終える」を選ぶ。もう一度開くと、続きから始まる。</p>
+<div class="note"><p><b>「WindowsによってPCが保護されました」や「発行元を確認できませんでした」と出たとき</b></p><p>ネットから取った個人製のソフトに、必ずと言ってよいほど出る確認。買った場所から取ったzipだと確かめたうえで、「詳細情報」→「実行」、または「実行」を選ぶ。</p><p>「スマート アプリ コントロール」が<b>オン</b>のパソコンでは、選べずに止められることがある。その場合は、下の「困ったとき」の2番目を見てください。</p></div>
+<h3>Mac、Linux</h3>
+<p>Python 3.9以上（無料）が要る。フォルダの中で <code>python3 kenkyujo.py</code> と打つと開く。</p>
+</section>
+<section id="first"><h2>最初の10分</h2>
+<h3>1. 研究所をつくる</h3>
+<p>名前を付け、使っているAIに印をつける。無料のAIでもよい。印に合わせて、作る役・確認役・別の確認役・作戦役の4人ができる。</p>
+<figure><img src="{{begin}}" alt="研究所をつくる画面。名前、目標、使っているAIを選ぶ欄がある"><figcaption>AIが1つだけでも始められる。2つ以上あると、互いの見落としを見つけやすい。</figcaption></figure>
+<h3>2. やりたいことを1つ書く</h3>
+<p>「課題を始める」を押す。<b>進め方</b>は、調べもの・文章・物語・プログラム・実験・決めごとの6つと、自由な形から選べる。選ぶと、4つの役への頼み方が用途に合わせて変わる。</p>
+<figure><img src="{{plan}}" alt="課題を足す画面。進め方、やりたいこと、くわしい条件、担当を選ぶ"><figcaption>「くわしく」に、目的・条件・守ることを書くほど、よい成果になる。</figcaption></figure>
+<h3>3. AIに渡す</h3>
+<p>「コピーしてチャットを開く」を押すと、渡す文がコピーされ、そのAIのチャットが開く。</p>
+<figure><img src="{{give}}" alt="資料を渡す画面。渡す相手、作業、貼る先と、入る資料の一覧"><figcaption>渡す文には、役割・依頼・見せてよい資料・前の段の答えが、自動で入る。</figcaption></figure>
+<h3>4. 返事を取り込む</h3>
+<ol><li>チャットに貼って送る（<code>Ctrl</code>＋<code>V</code>）。</li><li>返事が終わったら、返事の下にあるコピーのボタンで、全部コピーする。</li><li>研究所の画面に戻り、「返事を取り込む」を押す。</li></ol>
+<p>返事の最初に入る<b>受領番号</b>（<code>P12-3AF09C</code> のような文字）で、誰のどの作業の答えかが自動で決まる。取り込むと、<b>次に渡す画面がすぐ開く</b>。これを判定までくり返す。</p>
+<h3>5. 読んで決める</h3>
+<p>最後に、成果と判定が並んで出る。よければ「これで完成にする」、足りなければ「直しに回す」。決めるのは、いつもあなた。</p>
+<figure><img src="{{report}}" alt="成果と判定を並べて表示した画面"><figcaption>左が成果、右が判定。途中の案や指摘も、下で読める。</figcaption></figure>
+<p>AIを使わずに流れだけ見たいときは、最初の画面で「見本を開いて試す」を選ぶ。完成した課題が1つ入っている。見本は、右上の「設定」から片づけられる。</p>
+</section>
+<section id="materials"><h2>資料と、見せる相手</h2>
+<p>元になる文書や表は「資料」に入れる。フォルダごと入れられる。同じ名前でもう一度入れると、新しい版になり、前の版も残る。</p>
+<figure><img src="{{materials}}" alt="資料の一覧。それぞれに見せる相手が表示されている"><figcaption>見せる相手を決めていない資料は、誰にも渡らない。</figcaption></figure>
+<ul><li><b>見せない資料は、名前も渡らない。</b></li><li>見せない資料を読んだ人の答えを、ほかの人に渡すときは、止めて知らせる。同じ文が混ざっていれば、その部分も出る。</li><li>「研究記憶」に書いたことは、AIやチャットを替えても、渡す文に入り続ける。決まったことと、失敗した方法を書いておくと、同じ失敗を頼まずに済む。</li></ul>
+<div class="note"><p>渡した文は、それぞれのAIの会社へ送られる。会社の秘密や、ほかの人の個人情報を入れる前に、そのAIの決まりと、勤め先の決まりを確かめてください。</p></div>
+</section>
+<section id="revise"><h2>直しに回す</h2>
+<p>判定が「直し」だったときや、読んで物足りないときに使う。今の成果と、指摘と判定が作る役に渡り、直した版の全文が返ってくる。そのあと、確認と判定をもう一度行う。</p>
+<p>「ひとこと」に書いた注文は、作る役だけに伝わる。例：「半分の長さにして」「2番の指摘は無視してよい」。前の版は消えない。</p>
+</section>
+<section id="save"><h2>成果を保存する</h2>
+<p>成果の画面の「保存する」から選ぶ。</p>
+<table><tr><th>報告書</th><td>成果・判定・途中の過程を1つにまとめたページ。ブラウザで開け、そのまま印刷やPDFにできる</td></tr><tr><th>文章（.md）</th><td>同じ内容の文字だけの形</td></tr><tr><th>成果の文だけ</th><td>完成した文章だけ。ほかの場所に貼るときに使う</td></tr></table>
+<p>答えの中にプログラムがあると、その部分だけを「ファイルにする」で保存できる。動かす前に、中身を確かめてください。</p>
+</section>
+<section id="places"><h2>画面の場所</h2>
+<figure><img src="{{home}}" alt="最初の画面。あなたの番、進んでいる課題、研究員が並ぶ"><figcaption>迷ったら「研究所」に戻る。あなたがすることは、「あなたの番」に全部出る。</figcaption></figure>
+<table><tr><th>研究所</th><td>今することと、全体の進み具合</td></tr><tr><th>課題</th><td>やりたいこと1つずつ。完成した成果もここで読む</td></tr><tr><th>作業</th><td>課題の中の1段ずつ。課題と関係なく、1つだけ作ることもできる</td></tr><tr><th>資料</th><td>元になる文書と、見せる相手</td></tr><tr><th>研究記憶</th><td>AIを替えても引き継ぎたいこと</td></tr><tr><th>研究員</th><td>役と、使うAI。AIを替えても、履歴はそのまま残る</td></tr><tr><th>承認</th><td>大事な決めごと。承認するまで、つながった作業は進まない</td></tr><tr><th>記録</th><td>したことの全部、控え、データの書き出し</td></tr></table>
+</section>
+<section id="data"><h2>データと控え</h2>
+<p>データは、このパソコンの中の <code>Kenkyujo-data</code> フォルダ（ユーザーのフォルダの中）だけに置く。ソフトが外へ送ることはない。</p>
+<table><tr><th>前の状態に戻す</th><td>「記録」の下の「控え」から選ぶ。10分以上あけて何かを変えるたびに自動で取り、新しい40個を残す</td></tr><tr><th>別の場所にも写す</th><td>「設定」→「研究所の設定」で、外付けディスクなどのフォルダを決める。資料も写る</td></tr><tr><th>パソコンを替える</th><td>ソフトを終えてから、<code>Kenkyujo-data</code> フォルダを丸ごと、新しいパソコンの同じ場所に写す</td></tr><tr><th>新しい版にする</th><td>ソフトのフォルダだけを入れ替える。<code>Kenkyujo-data</code> には触らない</td></tr><tr><th>全部消す</th><td>ソフトを終えてから、ソフトのフォルダと <code>Kenkyujo-data</code> を消す。ブラウザの中に残るのは、書きかけの文と画面の明るさの設定だけ</td></tr></table>
+<p>フォルダは暗号にしていない。このパソコンを使える人は、中のファイルを読める。</p>
+</section>
+<section id="trouble"><h2>困ったとき</h2>
+<h3>ダブルクリックしても、何も出ない</h3>
+<p>zipを「すべて展開」したかを確かめる。展開したなら、ブラウザで <code>http://127.0.0.1:8760</code> を開いてみる。</p>
+<h3>Windowsに止められて、「実行」が選べない</h3>
+<p>zipを展開する<b>前</b>に、zipを右クリック→「プロパティ」→下のほうの「許可する」に印→「OK」。そのあとで展開し直す。それでも止まるときは、<a href="https://www.python.org/downloads/">Python</a>（無料）を入れ、フォルダの中で <code>py kenkyujo.py</code> と打つと開ける。会社のパソコンでは、管理している人に聞いてください。</p>
+<h3>「返事を取り込む」で、受領番号が見つからない</h3>
+<p>AIが番号を書き忘れることがある。返事を貼る欄が出るので、入れ先を選んで保存すれば使える。番号のない返事には「受領は未確認」と出る。</p>
+<h3>コピーの許可を聞かれる</h3>
+<p>ブラウザが、コピーした文を読んでよいかを聞いている。「許可」を選ぶと、1回押すだけで取り込める。断っても、貼って取り込める。</p>
+<h3>渡す文が長すぎて、AIに断られる</h3>
+<p>渡す画面で、要らない資料の印を外す。大きい資料は、先に「調べてまとめる」で要約を作り、その答えを資料にすると短くなる。</p>
+<h3>「記録に合わない所がある」と出る</h3>
+<p>ソフトの外でファイルが変わった知らせ。自分で直したなら、理由を書いて続けられる。心当たりがなければ、控えから戻す。</p>
+<h3>それでも直らない</h3>
+<p>次の3つを書いて、買った場所のメッセージで知らせてください。何をしたらどうなったか。Windowsの版。「記録」の一番下にある、ソフトの版の番号。<b>研究データそのものは送らないでください。</b></p>
+</section>
+<section id="limits"><h2>できないこと</h2>
+<ul><li>AIへ自動で送ること。この版では、あなたがコピーして貼る。</li><li>AIそのものは入っていない。ChatGPTやClaudeなどのアカウントは、自分で用意する。それぞれの料金と回数の決まりに従う。</li><li>成果が正しいことの保証。確認役も間違える。医療・法律・お金・安全に関わることは、専門の人に確かめてください。</li><li>スマホやタブレットだけで使うこと。</li><li>何人かで同時に使うこと。</li></ul>
+</section>
+<section id="license"><h2>使ってよい範囲</h2>
+<p>ソフトの本体はMITライセンス。仕事でも使え、直したり配ったりしてもよい。くわしくは、同じフォルダの <code>LICENSE</code>。Windows版に入っているPythonなどの部品には、<code>runtime</code> フォルダの中の、それぞれのライセンスが当てはまる。</p>
+<p>ChatGPT、Claude、Geminiは、それぞれの会社の商標。このソフトは個人が作った物で、これらの会社とは関係がなく、認められた物でもない。</p>
+</section>
+<footer>Kenkyujo {{version}}</footer>
+</main></div>
+</body></html>

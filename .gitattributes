@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+# test data is compared byte by byte
+fixtures/v*/** -text
+*.png binary
+*.webp binary
+*.zip binary

@@ -1,0 +1,522 @@
+{
+ "format": 2,
+ "count": 23,
+ "lab": {
+  "id": "8f76e273baa6",
+  "name": "朝顔研究所（見本）",
+  "owner": "",
+  "goal": "朝顔が一番よく芽を出す水やりの条件を見つける",
+  "phase": "予備実験",
+  "paused": false,
+  "demo": true,
+  "backup_dir": ""
+ },
+ "researchers": [
+  {
+   "id": "R1",
+   "since": 0,
+   "history": [],
+   "name": "作る役",
+   "url": "",
+   "isolation": "指示書による制限",
+   "evidence": "",
+   "max_calls": 0,
+   "paused": false,
+   "ai": "Codex",
+   "model": "",
+   "effort": "",
+   "duty": "実験の手順とプログラムを作る",
+   "authority": "手順の細部は自分で決めてよい"
+  },
+  {
+   "id": "R2",
+   "since": 0,
+   "history": [],
+   "name": "作戦役",
+   "url": "",
+   "isolation": "未検証",
+   "evidence": "",
+   "max_calls": 0,
+   "paused": false,
+   "ai": "ChatGPT",
+   "model": "",
+   "effort": "",
+   "duty": "次に何を試すかを考える",
+   "authority": "提案まで。決定はしない"
+  },
+  {
+   "id": "R3",
+   "since": 0,
+   "history": [],
+   "name": "判定役",
+   "url": "",
+   "isolation": "指示書による制限",
+   "evidence": "",
+   "max_calls": 0,
+   "paused": false,
+   "ai": "Claude",
+   "model": "",
+   "effort": "",
+   "duty": "結果が条件を満たしたか判定する",
+   "authority": "判定まで。手順は変えない"
+  },
+  {
+   "id": "R4",
+   "since": 0,
+   "history": [],
+   "name": "欠陥探し役",
+   "url": "",
+   "isolation": "未検証",
+   "evidence": "",
+   "max_calls": 1,
+   "paused": false,
+   "ai": "Gemini",
+   "model": "",
+   "effort": "",
+   "duty": "手順の弱点を独立に探す",
+   "authority": "指摘だけ"
+  }
+ ],
+ "materials": [
+  {
+   "id": "M5",
+   "name": "実験の決まり.md",
+   "kind": "規約",
+   "audience": "all",
+   "required": true,
+   "retired": false,
+   "versions": [
+    {
+     "n": 1,
+     "file": "materials/M5/v1-40f95780.md",
+     "sha": "b9ff95a69d546426bc0aebf5a00e98ef7ca5917ba8e66fa9cf5c2c71d3ac2061",
+     "size": 196,
+     "at": "2026-12-24T21:43:55+00:00",
+     "tokens": 64
+    }
+   ]
+  },
+  {
+   "id": "M6",
+   "name": "発芽実験の手順.md",
+   "kind": "仕様",
+   "audience": [
+    "R1",
+    "R3",
+    "R4"
+   ],
+   "required": false,
+   "retired": false,
+   "versions": [
+    {
+     "n": 1,
+     "file": "materials/M6/v1-a72c9130.md",
+     "sha": "9299ba490d259e43b7ad6daaa3398a20338a8294debc9cdc0367d896506647b5",
+     "size": 236,
+     "at": "2026-12-24T21:43:55+00:00",
+     "tokens": 76
+    }
+   ]
+  },
+  {
+   "id": "M7",
+   "name": "予備実験の結果.csv",
+   "kind": "実験結果",
+   "audience": [
+    "R2",
+    "R3"
+   ],
+   "required": false,
+   "retired": false,
+   "versions": [
+    {
+     "n": 1,
+     "file": "materials/M7/v1-3680b5e4.csv",
+     "sha": "b34e6c779fe1d1742346ba3958cd9a112827d692b08501a6a77ead4702636b17",
+     "size": 61,
+     "at": "2026-12-24T21:43:55+00:00",
+     "tokens": 18
+    }
+   ]
+  },
+  {
+   "id": "M8",
+   "name": "作戦役の未公開メモ.md",
+   "kind": "所見",
+   "audience": [
+    "R2"
+   ],
+   "required": false,
+   "retired": false,
+   "versions": [
+    {
+     "n": 1,
+     "file": "materials/M8/v1-4601e745.md",
+     "sha": "854fbece2b9e7b87966d0a987a38a6407ddf8977be5f5eb71cf9fff4613d6254",
+     "size": 71,
+     "at": "2026-12-24T21:43:55+00:00",
+     "tokens": 23
+    }
+   ]
+  }
+ ],
+ "memory": [
+  {
+   "id": "K9",
+   "at": "2026-12-24T21:43:55+00:00",
+   "past": [],
+   "kind": "確定事項",
+   "text": "1条件につき20粒で行う",
+   "source": "",
+   "audience": "all",
+   "retired": false
+  },
+  {
+   "id": "K10",
+   "at": "2026-12-24T21:43:55+00:00",
+   "past": [],
+   "kind": "失敗した方法",
+   "text": "土を毎日入れ替えると、種が傷んで発芽が減った",
+   "source": "",
+   "audience": "all",
+   "retired": false
+  },
+  {
+   "id": "K11",
+   "at": "2026-12-24T21:43:55+00:00",
+   "past": [],
+   "kind": "棄却された仮説",
+   "text": "水は多いほどよい",
+   "source": "",
+   "audience": "all",
+   "retired": false
+  },
+  {
+   "id": "K12",
+   "at": "2026-12-24T21:43:55+00:00",
+   "past": [],
+   "kind": "未解決事項",
+   "text": "室温の影響をまだ調べていない",
+   "source": "",
+   "audience": "all",
+   "retired": false
+  }
+ ],
+ "tasks": [
+  {
+   "id": "T15",
+   "at": "2026-12-24T21:43:55+00:00",
+   "status": "open",
+   "note": "",
+   "opened": null,
+   "frozen": null,
+   "due": "",
+   "title": "手順書の第2版を作る",
+   "request": "水の条件に15mlを加えた手順書を作る。",
+   "assignees": [
+    "R1"
+   ],
+   "after": [],
+   "approval": null,
+   "blind": false,
+   "pass_results": false,
+   "materials": []
+  },
+  {
+   "id": "T17",
+   "at": "2026-12-24T21:43:55+00:00",
+   "status": "open",
+   "note": "",
+   "opened": null,
+   "frozen": {
+    "at": "2026-12-24T21:43:55+00:00",
+    "title": "手順の弱点を独立に確認する",
+    "request": "手順書の弱点を、重要な順に3つまで挙げる。",
+    "assignees": [
+     "R3",
+     "R4"
+    ],
+    "goal": "朝顔が一番よく芽を出す水やりの条件を見つける",
+    "materials": {
+     "M5": {
+      "n": 1,
+      "audience": "all",
+      "required": true
+     },
+     "M6": {
+      "n": 1,
+      "audience": [
+       "R1",
+       "R3",
+       "R4"
+      ],
+      "required": false
+     },
+     "M7": {
+      "n": 1,
+      "audience": [
+       "R2",
+       "R3"
+      ],
+      "required": false
+     },
+     "M8": {
+      "n": 1,
+      "audience": [
+       "R2"
+      ],
+      "required": false
+     }
+    },
+    "memory": [
+     {
+      "id": "K9",
+      "kind": "確定事項",
+      "text": "1条件につき20粒で行う",
+      "source": "",
+      "audience": "all"
+     },
+     {
+      "id": "K10",
+      "kind": "失敗した方法",
+      "text": "土を毎日入れ替えると、種が傷んで発芽が減った",
+      "source": "",
+      "audience": "all"
+     },
+     {
+      "id": "K11",
+      "kind": "棄却された仮説",
+      "text": "水は多いほどよい",
+      "source": "",
+      "audience": "all"
+     },
+     {
+      "id": "K12",
+      "kind": "未解決事項",
+      "text": "室温の影響をまだ調べていない",
+      "source": "",
+      "audience": "all"
+     }
+    ],
+    "approvals": [
+     {
+      "title": "1条件20粒で実験する",
+      "scope": "粒数を変えない範囲の細かい調整",
+      "audience": "all"
+     }
+    ],
+    "results": [],
+    "sha": "2416101f5a10beb5af86cc547fd85d93c2d12e02cc8a4ffd5cc9e9b2e8bc573c"
+   },
+   "due": "",
+   "title": "手順の弱点を独立に確認する",
+   "request": "手順書の弱点を、重要な順に3つまで挙げる。",
+   "assignees": [
+    "R3",
+    "R4"
+   ],
+   "after": [],
+   "approval": null,
+   "blind": true,
+   "pass_results": false,
+   "materials": []
+  },
+  {
+   "id": "T20",
+   "at": "2026-12-24T21:43:55+00:00",
+   "status": "open",
+   "note": "",
+   "opened": null,
+   "frozen": null,
+   "due": "",
+   "title": "次の水の量を提案する",
+   "request": "予備実験の結果から、次に試す水の量を3つ提案する。",
+   "assignees": [
+    "R2"
+   ],
+   "after": [],
+   "approval": "A14",
+   "blind": false,
+   "pass_results": false,
+   "materials": []
+  },
+  {
+   "id": "T21",
+   "at": "2026-12-24T21:43:55+00:00",
+   "status": "open",
+   "note": "",
+   "opened": null,
+   "frozen": null,
+   "due": "",
+   "title": "本番の実験をする",
+   "request": "",
+   "assignees": [
+    "R1"
+   ],
+   "after": [
+    "T15",
+    "T17"
+   ],
+   "approval": null,
+   "blind": false,
+   "pass_results": false,
+   "materials": []
+  },
+  {
+   "id": "T22",
+   "at": "2026-12-24T21:43:55+00:00",
+   "status": "done",
+   "note": "",
+   "opened": null,
+   "frozen": null,
+   "due": "",
+   "title": "予備実験を集計する",
+   "request": "",
+   "assignees": [
+    "R3"
+   ],
+   "after": [],
+   "approval": null,
+   "blind": false,
+   "pass_results": false,
+   "materials": []
+  }
+ ],
+ "approvals": [
+  {
+   "id": "A13",
+   "at": "2026-12-24T21:43:55+00:00",
+   "status": "approved",
+   "decided": "2026-12-24T21:43:55+00:00",
+   "comment": "",
+   "opinions": [],
+   "reason": "10粒では差が見えにくい",
+   "merits": "",
+   "risks": "",
+   "scope": "粒数を変えない範囲の細かい調整",
+   "title": "1条件20粒で実験する",
+   "audience": "all"
+  },
+  {
+   "id": "A14",
+   "at": "2026-12-24T21:43:55+00:00",
+   "status": "pending",
+   "decided": null,
+   "comment": "",
+   "opinions": [
+    {
+     "researcher": "R1",
+     "stance": "賛成",
+     "note": ""
+    },
+    {
+     "researcher": "R2",
+     "stance": "賛成",
+     "note": ""
+    },
+    {
+     "researcher": "R4",
+     "stance": "懸念あり",
+     "note": "前の結果をやり直す必要がある"
+    }
+   ],
+   "reason": "窓際では、日によって室温が5度変わるため",
+   "merits": "水の量だけの効果が見える",
+   "risks": "予備実験の結果と、そのまま比べられなくなる",
+   "scope": "箱の選定と設置",
+   "title": "温度を一定に保つ箱を使う",
+   "audience": "all"
+  }
+ ],
+ "packets": [
+  {
+   "id": "P16",
+   "at": "2026-12-24T21:43:55+00:00",
+   "researcher": "R1",
+   "task": "T15",
+   "mode": "new",
+   "gave": {
+    "M5": 1,
+    "M6": 1,
+    "K9": "0aaef5605e7050232839e9bed92a43e762096d39220100a493bcf75301d97f15",
+    "K10": "875ec5ae9043ca7260c0e5ad80bd5fd90f81bf7fa38111e3d2ca73779532dd0f",
+    "K11": "cab671c51744b5b5a9c42d4bb7849929c6723661b766f4ab0ba53270d7de6169",
+    "K12": "800cef6a0ac2f127c9514ae756764a9ce2fd354b733dc9ebbf2d2092e7f6df09"
+   },
+   "base": null,
+   "code": "7662C9",
+   "status": "copied",
+   "receipt": "",
+   "file": "packets/P16-fef673da.md",
+   "sha": "afbdb709dd33c893b364c70de30865157eb88a96c8b788bee2abc1f2025ab538",
+   "tokens": 652,
+   "missing": []
+  },
+  {
+   "id": "P18",
+   "at": "2026-12-24T21:43:55+00:00",
+   "researcher": "R4",
+   "task": "T17",
+   "mode": "new",
+   "gave": {
+    "M5": 1,
+    "M6": 1,
+    "K9": "0aaef5605e7050232839e9bed92a43e762096d39220100a493bcf75301d97f15",
+    "K10": "875ec5ae9043ca7260c0e5ad80bd5fd90f81bf7fa38111e3d2ca73779532dd0f",
+    "K11": "cab671c51744b5b5a9c42d4bb7849929c6723661b766f4ab0ba53270d7de6169",
+    "K12": "800cef6a0ac2f127c9514ae756764a9ce2fd354b733dc9ebbf2d2092e7f6df09"
+   },
+   "base": "2416101f5a10beb5af86cc547fd85d93c2d12e02cc8a4ffd5cc9e9b2e8bc573c",
+   "code": "003FCC",
+   "status": "received",
+   "receipt": "auto",
+   "file": "packets/P18-4b145e9e.md",
+   "sha": "b8c0a834fc0ba27b0da4f571b6418457447cd7377891538f3ebbc6115ccef5a5",
+   "tokens": 716,
+   "missing": [
+    "担当によって見せる資料が違う：予備実験の結果.csv"
+   ],
+   "received": "2026-12-24T21:43:55+00:00"
+  },
+  {
+   "id": "P23",
+   "at": "2026-12-24T21:43:55+00:00",
+   "researcher": "R2",
+   "task": null,
+   "mode": "new",
+   "gave": {
+    "M5": 1,
+    "M7": 1,
+    "M8": 1,
+    "K9": "0aaef5605e7050232839e9bed92a43e762096d39220100a493bcf75301d97f15",
+    "K10": "875ec5ae9043ca7260c0e5ad80bd5fd90f81bf7fa38111e3d2ca73779532dd0f",
+    "K11": "cab671c51744b5b5a9c42d4bb7849929c6723661b766f4ab0ba53270d7de6169",
+    "K12": "800cef6a0ac2f127c9514ae756764a9ce2fd354b733dc9ebbf2d2092e7f6df09"
+   },
+   "base": null,
+   "code": "C46A97",
+   "status": "received",
+   "receipt": "self",
+   "file": "packets/P23-dc8aa83b.md",
+   "sha": "4f9ee7028488de982e1a08c9c73060b83efa43340d0f01307f19a5f745ded71d",
+   "tokens": 612,
+   "missing": [],
+   "received": "2026-12-24T21:43:55+00:00"
+  }
+ ],
+ "submissions": [
+  {
+   "id": "S19",
+   "task": "T17",
+   "researcher": "R4",
+   "at": "2026-12-24T21:43:55+00:00",
+   "ai": "Gemini",
+   "file": "submissions/S19-81f454ae.md",
+   "sha": "20a392a3908b1ece9031ab7889278f59ecee27540c41a55ed65e3bf2481a29db",
+   "packet": "P18",
+   "receipt": "auto",
+   "independent": true,
+   "even": false
+  }
+ ]
+}
