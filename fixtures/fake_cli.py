@@ -8,8 +8,9 @@ argv = sys.argv[1:]
 
 
 def note(kind, **more):
-    with open(room / "calls.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps(dict(kind=kind, argv=argv, cwd=os.listdir("."), env=sorted(os.environ), **more), ensure_ascii=False) + "\n")
+    name = f"{time.time_ns():020}-{os.getpid()}"         # one file per call: two programs may write at the same moment
+    (room / (name + ".part")).write_text(json.dumps(dict(kind=kind, argv=argv, cwd=os.listdir("."), env=sorted(os.environ), **more), ensure_ascii=False), "utf-8")
+    os.replace(room / (name + ".part"), room / (name + ".call"))
 
 
 def out(m):
@@ -21,7 +22,7 @@ def answer(text):
     got = plan.get("answer", "{code}\n答え")
     for needle, answers in plan.get("by", []):       # different answers for different requests, in order
         if needle in text:
-            before = [json.loads(x) for x in (room / "calls.jsonl").read_text("utf-8").splitlines()]
+            before = [json.loads(x.read_text("utf-8")) for x in sorted(room.glob("*.call"))]
             n = sum(x["kind"] == "send" and needle in x["text"] for x in before) - 1
             got = answers[min(n, len(answers) - 1)]
             break

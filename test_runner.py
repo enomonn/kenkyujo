@@ -38,8 +38,7 @@ class Auto(Base):
         (self.room / "plan.json").write_text(json.dumps({**CODEX_OK, **CLAUDE_OK, **more}), "utf-8")
 
     def calls(self, kind="send"):
-        f = self.room / "calls.jsonl"
-        return [c for c in map(json.loads, f.read_text("utf-8").splitlines()) if c["kind"] == kind] if f.exists() else []
+        return [c for c in (json.loads(f.read_text("utf-8")) for f in sorted(self.room.glob("*.call"))) if c["kind"] == kind]
 
     def send(self, *pairs, wait=True, **kw):
         r = automatic(self.lab, self.run_, "send", {"items": [dict(researcher=r, task=t, **kw) for r, t in pairs]})
