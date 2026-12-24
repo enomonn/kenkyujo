@@ -5,7 +5,7 @@
 --paste leaves out runner.py: nothing is ever sent by the software itself, answers are carried by copy and paste.
 
 The packages (python 3.13.18, vc14_runtime, libzlib, libffi for win-64) come from https://conda.anaconda.org/conda-forge/win-64/
-and are named with their fingerprints in SOURCES. Nothing in them is changed; parts this software never uses are left out.
+and are named with their fingerprints in SOURCES; tools/fetch_runtime.py gets and checks them. Nothing in them is changed; parts this software never uses are left out.
 """
 import base64, io, re, sys, time, zipfile
 from pathlib import Path

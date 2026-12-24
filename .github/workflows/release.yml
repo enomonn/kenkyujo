@@ -1,0 +1,38 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m unittest
+      - run: pip install zstandard==0.25.0
+      - run: python tools/fetch_runtime.py ${{ runner.temp }}/runtime
+      - run: python tools/build_windows.py ${{ runner.temp }}/runtime Kenkyujo-windows.zip
+      - name: Open it the way a person would
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "研究 用"
+          Expand-Archive Kenkyujo-windows.zip $dir
+          Start-Process cmd -ArgumentList '/c', 'Kenkyujo.bat' -WorkingDirectory (Join-Path $dir "Kenkyujo")
+          python tools/smoke.py
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $sum = (Get-FileHash Kenkyujo-windows.zip -Algorithm SHA256).Hash.ToLower()
+          "Windowsでは ``Kenkyujo-windows.zip`` を「すべて展開」し、``Kenkyujo.bat`` を開く。ほかに入れる物はない。`n`n変わった所は CHANGELOG.md。`n`nSHA-256: ``$sum``" | Out-File notes.md -Encoding utf8
+          gh release create ${{ github.ref_name }} Kenkyujo-windows.zip --title "Kenkyujo ${{ github.ref_name }}" --notes-file notes.md --verify-tag
