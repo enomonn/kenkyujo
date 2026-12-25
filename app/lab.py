@@ -33,7 +33,31 @@ SKIP_FOLDERS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".idea",
 SECRET_FILES = re.compile(r"(^|/)(\.env(\..*)?|id_[a-z0-9]+|credentials(\.json)?|.*\.(pem|key|pfx|p12|kdbx))$", re.I)
 
 
-VERSION = "1.1"
+VERSION = "1.2"
+
+
+# How an answer that came back by itself says whether it is whole. AIs like to add stars, quotes and full stops.
+STATE_LINE = re.compile(r"作業状態[:：](.+)")
+FINISHED = re.compile(r"作業状態[:：]完了")
+GAVE_UP = re.compile(r"(申し訳(ありません|ございません)が?[、。]?)?(この|今回の)?(作業|処理|依頼|実行|監査|確認|判定|生成|回答)?(に|は|が|を)?"
+                     r"(失敗しました|失敗した|できませんでした|できません|未実施(です)?|未完了(です)?|実行できません(でした)?|対応できません(でした)?)([。、]|$)")
+VERDICT_LINE = re.compile(r"[\s#*＃「【]*判定\s*[:：]\s*[*「【\s]*(合格|直し)(?=[\s*」】。.、（(—–-]|$)")
+
+
+def plain(line):
+    """One line without the decoration AIs like to add."""
+    return re.sub(r"[*_`#>「」【】\s]", "", line).rstrip("。.!！")
+
+
+def unfenced(text):
+    """The lines outside code blocks."""
+    out, inside = [], False
+    for x in text.split("\n"):
+        if x.strip().startswith("```"):
+            inside = not inside
+        elif not inside:
+            out.append(x)
+    return out
 
 
 class Refused(Exception):
@@ -369,6 +393,7 @@ class Lab:
                  for m in self.s["materials"] for v in m["versions"]]
         files += [(f"{label}{x['id']}", x["file"], x["sha"])
                   for label, key in (("渡した文 ", "packets"), ("提出 ", "submissions")) for x in self.s[key]]
+        files += [("止めた返事 " + p["id"], p["held"]["file"], p["held"]["sha"]) for p in self.s["packets"] if p.get("held")]
         for label, name, want in files:
             f = self.dir / name
             if not f.exists():
@@ -725,6 +750,11 @@ class Lab:
         """Switch going on by itself, change how many corrections are allowed, or finish the whole question."""
         p = self.get("plans", d.get("id"), "課題")
         if "go" in d:
+            if p["go"] and not d["go"]:
+                ids = {t["id"] for t in self.steps(p)}
+                for x in self.s["packets"]:
+                    if x["task"] in ids and x["status"] == "running" and not x["started"]:
+                        x["cancelled"] = True    # stays so, even if going on is switched back at once
             p["go"] = bool(d["go"])
             for t in self.steps(p):
                 if t["status"] == "open":
@@ -755,7 +785,7 @@ class Lab:
                 r = self.get("researchers", rid)
                 if stage == "ready" and r["auto"] and not r["paused"] and SENDS:
                     return "begin", {"researcher": rid, "task": t["id"]}
-            if all(x == "review" for x in stages.values()):
+            if all(x == "review" for x in stages.values()) and not self.unchecked(t):
                 p = plans[t["plan"]]
                 if any(t["id"] in o["after"] and o["go"] and o["status"] == "open" for o in self.s["tasks"]):
                     return "auto_pass", {"id": t["id"]}
@@ -780,6 +810,12 @@ class Lab:
                     self.inside("auto_halt", {"id": d["task"], "why": str(e)})
                     continue
                 send(p["tool"], p["id"])
+
+    def unchecked(self, t):
+        """An answer that came back by itself in an older version, before answers were checked for being finished."""
+        latest = {x["researcher"]: x for x in self.s["submissions"] if x["task"] == t["id"]}
+        by_itself = {p["id"] for p in self.s["packets"] if p["via"]}
+        return any(x["packet"] in by_itself and not x.get("completion_checked") for x in latest.values())
 
     def verdict(self, t):
         found = {x["researcher"]: x["verdict"] for x in self.s["submissions"] if x["task"] == t["id"]}
@@ -889,7 +925,10 @@ class Lab:
 
     @staticmethod
     def bare(text):
-        """An answer without its receipt number, so nobody copies an old number by mistake."""
+        """An answer without its receipt number and closing line, so nobody copies old ones by mistake."""
+        lines = text.rstrip().split("\n")
+        if FINISHED.fullmatch(plain(lines[-1])):
+            text = "\n".join(lines[:-1])
         return re.sub(r"^\s*[*`#]*\s*P\d+\s*[-‐‑−－ー–]\s*[0-9A-F]{6}[*`]*[ \t　]*(\n|$)", "", text, count=1, flags=re.I).strip("\n")
 
     def find_code(self, text):
@@ -950,8 +989,35 @@ class Lab:
 
     @staticmethod
     def read_verdict(text):
-        m = re.search(r"^[\s#*＃「【]*判定\s*[:：]\s*[*「【\s]*(合格|直し)", text, re.M)
-        return m[1] if m else ""
+        """The one verdict an answer gives. Two different ones are no verdict."""
+        found = {m[1] for m in map(VERDICT_LINE.match, unfenced(text)) if m}
+        return found.pop() if len(found) == 1 else ""
+
+    def unfinished(self, p, text):
+        """Why an answer that came back by itself may not be the finished work, or an empty string.
+        This only reads the form. Whether the content is right stays with people."""
+        lines = [x for x in text.split("\n") if plain(x)]
+        if not lines or self.find_code(lines[0]) is not p:
+            return "返事の最初に、正しい受領番号がない"
+        end = next((x for x in reversed(lines) if not x.strip().startswith("```")), "")
+        state = STATE_LINE.fullmatch(plain(end))
+        if not state:
+            return "最後まで書いた印（作業状態：完了）がない。途中で切れたかもしれない"
+        if state[1] != "完了":
+            return "AIが、作業は終わっていないと書いている"
+        body = [plain(x) for x in unfenced(self.bare(text)) if plain(x)]
+        if not self.bare(text).strip():
+            return "番号と完了の印だけで、中身がない"
+        if any(STATE_LINE.fullmatch(x) and not FINISHED.fullmatch(x) for x in body):
+            return "「完了」と「未完了」の両方が書いてある"
+        if body and (GAVE_UP.match(body[0]) or GAVE_UP.match(body[-1]) or len(body) < 4 and re.match(r"(error|failed)\b(?!\W*0)", body[0], re.I)):
+            return "「完了」と書いてあるのに、中身では、できなかったと言っている"
+        if self.get("tasks", p["task"])["step"] == "judge":
+            if not self.read_verdict(text):
+                return "判定が「合格」か「直し」のどちらか1つに決まっていない"
+            if not re.sub(r"判定[:：](合格|直し)", "", "".join(body)).strip("。.、"):
+                return "判定だけで、理由がない"
+        return ""
 
     # ---------- sending by itself (called by runner.py, never from the screen) ----------
     def not_running(self, task, researcher):
@@ -988,6 +1054,10 @@ class Lab:
     def still_right(self, p):
         """While a packet waited, permissions, materials, the request or the people may have changed. It is written again
         under today's rules, and is right only if not one character differs. Returns that text, or says what changed."""
+        if p.get("cancelled"):
+            raise Refused("自動で進めるのをやめたので、送る前に取り消した。")
+        if p["status"] != "running" or p["started"]:
+            raise Refused("この依頼は、もう送信待ちではない。")
         r, asked = self.get("researchers", p["researcher"]), p["asked"]
         if r["auto"] != p["via"]:
             raise Refused("待っている間に渡し方が変わったので、送らなかった。")
@@ -998,7 +1068,7 @@ class Lab:
         fresh = self.build({"researcher": r["id"], "task": p["task"], "mode": "new", "note": asked["note"], "pick": asked["pick"]}, own=p["id"])
         if fresh["leaks"]:
             raise Refused("待っている間に見せてよい範囲が変わり、前の作業の答えに、見せない資料の中身が混ざるおそれが出た。送っていない。")
-        text = self.sign(fresh["text"], p["id"], p["code"])
+        text = self.sign(fresh["text"], p["id"], p["code"], True)
         if sha(text) != p["sha"]:
             raise Refused("待っている間に、見せてよい資料か、依頼の内容が変わった。古い文は送っていない。もう一度渡すと、今の内容で作り直す。")
         return text
@@ -1029,13 +1099,40 @@ class Lab:
         self.commit("自動で送れなかった", id=p["id"], researcher=p["researcher"], task=p["task"], why=d["why"])
 
     def auto_done(self, d):
-        """The answer came back. It is always kept, whatever has happened to the task meanwhile."""
+        """The answer came back. It is always kept, whatever has happened to the task meanwhile.
+        One that does not look finished is set aside: it counts for nothing until the owner has read it and said yes."""
         p = self.get("packets", d["id"])
         t, r = self.get("tasks", p["task"]), self.get("researchers", p["researcher"])
-        self.receive(p, "auto" if self.find_code(d["text"]) is p else "")
+        why = self.unfinished(p, d["text"])
+        if why:
+            p["held"] = {"file": self.write_new(f"submissions/held-{p['id']}", ".md", d["text"]), "sha": sha(d["text"]), "ai": d["ai"], "at": now()}
+            p.update(status="failed", why=f"返事は来たが、止めてある：{why}。次へは渡していない")
+            self.commit("届いた返事を止めた", id=p["id"], task=t["id"], researcher=r["id"], why=why, sha=p["held"]["sha"])
+            return
+        self.receive(p, "auto")
         ident = self.keep(t, r, d["text"], p, p["receipt"], d["ai"])
+        self.s["submissions"][-1]["completion_checked"] = True
         self.commit("自動で返事を受け取った", id=ident, task=t["id"], researcher=r["id"], sha=sha(d["text"]), packet=p["id"],
                     ai=d["ai"], receipt="自動確認" if p["receipt"] else "番号なし")
+
+    def do_accept(self, d):
+        """The owner has looked at an answer that was set aside and wants to use it as it is."""
+        p = self.get("packets", d.get("id"), "渡した文")
+        if p["status"] != "failed" or not p.get("held"):
+            raise Refused("止めてある返事が見つからない。もう使ったか、新しく渡し直している。")
+        t, r, text = self.get("tasks", p["task"]), self.get("researchers", p["researcher"]), self.read(p["held"]["file"]).decode()
+        if t["status"] in ("done", "dropped"):
+            raise Refused("この作業は終わっている。続けるなら、作業を再開してください。")
+        if not text.strip():
+            raise Refused("返事が空なので、使えない。もう一度渡してください。")
+        if self.sealed(t) and r["id"] in self.submitted(t["id"]):
+            raise Refused(f"{r['name']}の初見は、もう固定されている。")
+        self.receive(p, "auto" if self.find_code(text) is p else "")
+        p["why"] = ""
+        ident = self.keep(t, r, text, p, p["receipt"], p["held"]["ai"])
+        self.s["submissions"][-1]["completion_checked"] = True
+        self.commit("止めてあった返事を使うことにした", id=ident, packet=p["id"], task=t["id"], researcher=r["id"], sha=sha(text))
+        return {"id": ident, "sealed": self.sealed(t), "task": t["id"], "researcher": r["id"], "receipt": p["receipt"] == "auto"}
 
     def auto_lock(self, d):
         self.s["lab"]["auto_ok"].pop(d["tool"], None)
@@ -1156,7 +1253,7 @@ class Lab:
                 raise Refused(f"まだ渡せない。{self.blocked(t)}。")
             if self.sealed(t) and r["id"] in self.submitted(t["id"]):
                 raise Refused(f"{r['name']}の初見は、もう固定されている。")
-            used = sum((p["task"], p["researcher"]) == (t["id"], r["id"]) and p["status"] in ("sent", "received", "running") for p in live if p["id"] != own)
+            used = sum((p["task"], p["researcher"]) == (t["id"], r["id"]) and (bool(p.get("held")) or p["status"] in ("sent", "received", "running")) for p in self.s["packets"] if p["id"] != own)
             if r["max_calls"] and used >= r["max_calls"]:
                 raise Refused(f"{r['name']}に渡せるのは、1つの作業につき{r['max_calls']}回まで。もう使い切っている。")
         blind = bool(t and t["blind"])
@@ -1336,7 +1433,11 @@ class Lab:
                     counts=dict(full=full, chosen=chosen, sent=sent, total=tokens(text)))
 
     @staticmethod
-    def sign(text, ident, code):
+    def sign(text, ident, code, by_itself=False):
+        if by_itself:                        # nobody is watching, so the answer has to say itself whether it is whole
+            text += ("\n受領番号の次の行から、答えを書く。頼まれたことを最後まで終えたときだけ、一番最後の行に「作業状態：完了」と書く。"
+                     "できなかった、途中まで、判断できないときは「作業状態：未完了」と書き、理由を添える。"
+                     "判定を頼まれたときは、「直し」でも、判定し終えていれば完了。\n")
         return text + f"\n**返事の一番最初の行に、次の受領番号をそのまま書くこと： {ident}-{code}**\n"
 
     def do_packet(self, d, via=""):
@@ -1363,7 +1464,7 @@ class Lab:
             if (p["researcher"], p["task"]) == (b["researcher"], b["task"]) and p["status"] in ("draft", "copied", "failed"):
                 p["status"] = "replaced"
         ident, code = self.new_id("P"), secrets.token_hex(3).upper()
-        text = self.sign(b["text"], ident, code)
+        text = self.sign(b["text"], ident, code, bool(via))
         self.s["packets"].append({"id": ident, "at": now(), "researcher": b["researcher"], "task": b["task"], "mode": b["mode"],
                                   "gave": b["gave"], "base": b["base"] and b["base"]["sha"], "code": code, "status": "running" if via else "draft",
                                   "via": via, "started": None, "why": "",
@@ -1439,6 +1540,7 @@ class Lab:
                           "sealed": self.sealed(t), "blocked": self.gate(t) if t["status"] == "open" else None,
                           "stages": {r: self.stage(t, r) for r in t["assignees"]} if live else {},
                           "drafts": {p["researcher"]: p["id"] for p in self.s["packets"] if p["task"] == t["id"] and p["status"] in ("draft", "copied", "sent")},
+                          "held": {p["researcher"]: p["id"] for p in self.s["packets"] if p["task"] == t["id"] and p["status"] == "failed" and p.get("held")},
                           "submissions": [{k: x.get(k) for k in ("id", "researcher", "at", "ai", "independent", "even", "receipt", "legacy", "sha", "verdict")} | {"auto": x["ai"].startswith(("Codex ", "Claude Code "))}
                                           for x in self.s["submissions"] if x["task"] == t["id"]]})
         for r in self.s["researchers"]:
@@ -1469,10 +1571,10 @@ class Lab:
                 r = self.get("researchers", rid)
                 if x[0] in ("ready", "draft", "failed") and not r["paused"]:
                     queue.append(dict(kind="packet", id=t["id"], researcher=rid, title=t["title"],
-                                      words=f"{r['name']}に渡す" + {"draft": "（文は作ったが、まだコピーしていない）", "failed": f"。前は送れなかった：{x[1]}"}.get(x[0], "")
+                                      words=f"{r['name']}の{x[1]}" if rid in t["held"] else f"{r['name']}に渡す" + {"draft": "（文は作ったが、まだコピーしていない）", "failed": f"。前の分：{x[1]}"}.get(x[0], "")
                                       + (f"。自動で進むのを止めた：{t['halt']}" if t["halt"] else ""),
                                       halt=bool(t["halt"]),
-                                      auto=r["auto"] if SENDS else "", plan=t["plan"], failed=x[0] == "failed"))
+                                      auto=r["auto"] if SENDS else "", plan=t["plan"], failed=x[0] == "failed", held=t["held"].get(rid)))
         live = [t for t in tasks if t["status"] != "dropped"]
         broken, spent = self.verify_lines(), {}
         for p in self.s["packets"]:
@@ -1516,6 +1618,13 @@ class Lab:
             if self.sealed(self.get("tasks", x["task"])):
                 raise Refused("封印中。全員の提出が揃うと読める。")
             return self.read(x["file"]).decode()
+        if kind == "held":
+            p = self.get("packets", ident)
+            if not p.get("held"):
+                raise Refused("止めてある返事はない。")
+            if self.sealed(self.get("tasks", p["task"])):
+                raise Refused("独立した初見なので、全員の提出が揃うまで中身は読めない。")
+            return self.read(p["held"]["file"]).decode()
         if kind == "packet":
             return self.read(self.get("packets", ident)["file"]).decode()
         m = self.get("materials", ident, "資料")
@@ -1615,7 +1724,7 @@ class Lab:
         self.commit("取り消し", undone=last["what"])
 
     ACTIONS = ("setup", "pause", "researcher", "memory", "material", "materials", "materials_edit", "approval", "decide",
-               "task", "plan", "plan_edit", "revise", "task_status", "submit", "open_early", "promote", "packet", "packet_status", "acknowledge",
+               "task", "plan", "plan_edit", "revise", "task_status", "submit", "accept", "open_early", "promote", "packet", "packet_status", "acknowledge",
                "demo", "leave_demo", "undo", "backup", "restore", "auto_setup")
     INSIDE = ("auto_begin", "auto_started", "auto_failed", "auto_done", "auto_lock", "auto_pass", "auto_revise", "auto_halt")
 

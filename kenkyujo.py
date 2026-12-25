@@ -159,7 +159,7 @@ def handler(lab, token, port, runner):
                 result = lab.act(name.removeprefix("/api/do/"), data)
                 if name == "/api/do/pause" and data.get("paused"):
                     result["stopped"] = runner.stop()
-                if name[8:] in ("plan", "plan_edit", "revise", "decide", "task_status", "submit", "pause", "open_early"):
+                if name[8:] in ("plan", "plan_edit", "revise", "decide", "task_status", "submit", "accept", "pause", "open_early"):
                     runner.advance()
                 held = runner.recheck()
                 return {**result, "held": held} if held else result

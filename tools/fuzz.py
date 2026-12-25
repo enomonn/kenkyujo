@@ -63,7 +63,12 @@ for seed in range(seed0,seed0+runs):
                 try: text=l.inside("auto_started",{"id":p["id"]})["text"]; stat["auto sent"]+=1
                 except Refused: do("auto_failed",{"id":p["id"],"why":"x"}); stat["auto stopped"]+=1; continue
                 check(text,m[1]["researcher"],False); leak_names(text,m[1]["researcher"])
-                do("auto_done",{"id":p["id"],"text":f"{p['id']}\n判定：{R.choice(['合格','直し'])}\n"+" ".join(re.findall(r'TOK\d+X',text)),"ai":"x"})
+                p=l.get("packets",p["id"]); do("auto_done",{"id":p["id"],"text":f"{p['id']}-{p['code']}\n判定：{R.choice(['合格','直し'])}\n"+" ".join(re.findall(r'TOK\d+X',text))+("\n作業状態：完了" if R.random()<.8 else ""),"ai":"x"})
+                p=l.get("packets",p["id"])
+                if p.get("held"):
+                    stat["held"]+=1
+                    if any(x["packet"]==p["id"] for x in l.s["submissions"]): raise SystemExit(f"HELD seed={seed}")
+                    if R.random()<.5: do("accept",{"id":p["id"]})
         if _%60==0:
             v=l.verify(full=True); 
             if v: raise SystemExit(f"VERIFY seed={seed} {v}")

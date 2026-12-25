@@ -19,13 +19,15 @@ def out(m):
 
 def answer(text):
     code = text.split("： ")[-1].strip("*\n ")
-    got = plan.get("answer", "{code}\n答え")
+    got = plan.get("answer", "{code}\n判定：合格\n理由" if "「判定：合格」か" in text else "{code}\n答え")
     for needle, answers in plan.get("by", []):       # different answers for different requests, in order
         if needle in text:
             before = [json.loads(x.read_text("utf-8")) for x in sorted(room.glob("*.call"))]
             n = sum(x["kind"] == "send" and needle in x["text"] for x in before) - 1
             got = answers[min(n, len(answers) - 1)]
             break
+    if got and "作業状態" not in got and not plan.get("raw"):      # what a well-behaved AI adds when it is asked to
+        got += "\n作業状態：完了"
     return got.replace("{code}", code)
 
 

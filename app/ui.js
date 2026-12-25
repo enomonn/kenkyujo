@@ -4,7 +4,7 @@ const $ = (s, root = document) => root.querySelector(s), $$ = (s, root = documen
 const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const PAGES = { home: "研究所", plans: "課題", tasks: "作業", materials: "資料", memory: "研究記憶", people: "研究員", approvals: "承認", ledger: "記録" };
 const TOOLS = { codex: "Codex", claude: "Claude Code" };
-const WORDS = { running: "送信中", failed: "送れなかった", working: "返事待ち", copied: "コピー済み", draft: "下書き", review: "確認待ち", ready: "渡す前", problem: "問題あり", sealed: "提出済み", submitted: "提出済み", blocked: "待機中", idle: "待機中", paused: "休止中" };
+const WORDS = { running: "送信中", failed: "止まっている", working: "返事待ち", copied: "コピー済み", draft: "下書き", review: "確認待ち", ready: "渡す前", problem: "問題あり", sealed: "提出済み", submitted: "提出済み", blocked: "待機中", idle: "待機中", paused: "休止中" };
 const DECIDED = { approved: "承認", rejected: "却下", held: "保留", rethink: "再検討" };
 const CHATS = { chatgpt: "https://chatgpt.com/", claude: "https://claude.ai/new", gemini: "https://gemini.google.com/app", codex: "https://chatgpt.com/codex" };
 let S, page = "home", stamped = null, showOld = false, picked = new Set(), filter = "", found = null, stale = false;
@@ -37,7 +37,7 @@ function watch() {
     try { S = await call("/api/state"); } catch { return watch(); }
     if (busyHands()) stale = true; else draw();
     const over = before.filter((j) => !S.auto.jobs.some((k) => k.id === j.id)).map((j) => S.packets.find((p) => p.id === j.id)).filter(Boolean);
-    if (over.length) { const good = over.filter((p) => p.status === "received"), bad = over.filter((p) => p.status === "failed"); toast([good.length && `${good.map((p) => nameOf(p.researcher)).join("、")}の返事が届いた。`, bad.length && `${bad.length}件は送れなかった。`].filter(Boolean).join("")); }
+    if (over.length) { const good = over.filter((p) => p.status === "received"), bad = over.filter((p) => p.status === "failed"); toast([good.length && `${good.map((p) => nameOf(p.researcher)).join("、")}の返事が届いた。`, bad.length && `${bad.length}件は止まった。`].filter(Boolean).join("")); }
     watch();
   }, 2500);
 }
@@ -112,7 +112,7 @@ function results() {
   return head("探した結果", `${found.length}件${found.length === 60 ? "以上" : ""}。封印中の答えは、探す対象に入れていない。`, btn("検索を閉じる", "unfind"))
     + (found.length ? `<ul class="list">${found.map((h) => `<li><div class="grow"><button type="button" class="link" data-go="open" ${data({ kind: h.kind, id: h.id })}>${esc(h.title)}</button><p class="quiet">${esc(h.piece)}</p></div><span class="mark">${GOES[h.kind]}</span></li>`).join("")}</ul>` : empty("見つからなかった。言葉を短くすると見つかりやすい。"));
 }
-const needButton = (q) => ({ approval: ["内容を見る", "page", { to: "approvals" }], packet: [q.failed ? "もう一度" : "渡す", "packet", { r: q.researcher, t: q.id }], review: q.plan && S.plans.find((p) => p.id === q.plan)?.state === "ready" ? ["読んで決める", "report", { id: q.plan }] : ["読んで決める", "review", { id: q.id }], assign: ["担当を決める", "task", { id: q.id }], problem: ["作業を見る", "page", { to: "tasks" }] })[q.kind];
+const needButton = (q) => ({ approval: ["内容を見る", "page", { to: "approvals" }], packet: q.held ? ["止めた返事を見る", "held", { id: q.held, r: q.researcher, t: q.id }] : [q.failed ? "もう一度" : "渡す", "packet", { r: q.researcher, t: q.id }], review: q.plan && S.plans.find((p) => p.id === q.plan)?.state === "ready" ? ["読んで決める", "report", { id: q.plan }] : ["読んで決める", "review", { id: q.id }], assign: ["担当を決める", "task", { id: q.id }], problem: ["作業を見る", "page", { to: "tasks" }] })[q.kind];
 function peopleMenu(b) {
   const id = b.task && task(b.task)?.drafts[b.id];
   const job = b.task && S.packets.find((p) => p.status === "running" && p.researcher === b.id && p.task === b.task);
@@ -179,7 +179,7 @@ const VIEWS = {
         ${open ? btn("承認する", "decide", { id: a.id, d: "approved" }, "main") + menu([["却下する", "decide", { id: a.id, d: "rejected" }], ["保留にする", "decide", { id: a.id, d: "held" }], ["再検討に戻す", "decide", { id: a.id, d: "rethink" }], ["内容を直す", "approval", { id: a.id }]]) : ""}</li>`; }).join("")}</ul>` : empty("判断を待っているものはない。"));
   },
   ledger() {
-    const STATUS = { running: "自動で送っている", failed: "送れなかった", draft: "下書き", copied: "コピー済み（送信は未確認）", sent: "貼った（本人申告）", received: "届いた", discarded: "取り消し", replaced: "作り直した" };
+    const STATUS = { running: "自動で送っている", failed: "止まっている", draft: "下書き", copied: "コピー済み（送信は未確認）", sent: "貼った（本人申告）", received: "届いた", discarded: "取り消し", replaced: "作り直した" };
     return head("記録", "したことは全部、1行ずつ残る。", btn("全部を点検する", "check") + btn("データを書き出す", "export", {}, "main"))
       + (S.problems.length ? `<div class="notice bad"><h3>合わない所が${S.problems.length}件ある</h3><ul>${S.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul><div class="row">${btn("理由を書いて、今の状態で続ける", "acknowledge")}</div></div>` : `<div class="notice calm"><p>合わない所はない。ただし、記録を全部まとめて作り直されると、このパソコンの中だけでは見抜けない。防ぐには、別の場所にも控えを置く。</p></div>`)
       + `<section><h3>したこと</h3><ul class="list log">${S.ledger.map((e) => logRow(e, true)).join("") || "<li>読める記録がない。</li>"}</ul></section>
@@ -216,6 +216,7 @@ function taskMain(t) {
   const st = Object.entries(t.stages), at = (...k) => st.find(([, s]) => k.includes(s[0]));
   if (!st.length) return btn("担当を決める", "task", { id: t.id }, "main");
   if (st.every(([, s]) => s[0] === "review")) return btn("読んで決める", "review", { id: t.id }, "main");
+  const kept = st.find(([k, s]) => s[0] === "failed" && t.held[k]); if (kept) return btn("止めた返事を見る", "held", { id: t.held[kept[0]], r: kept[0], t: t.id }, "main");
   const go = at("ready", "draft", "failed"); if (go) return btn(go[1][0] === "failed" ? "もう一度渡す" : `${nameOf(go[0])}に渡す`, "packet", { r: go[0], t: t.id }, "main");
   return at("copied", "working") ? btn("返事を取り込む", "take", {}, "main") : "";
 }
@@ -373,7 +374,7 @@ function submitForm(t, r, text = "", trouble = "", to = "") {
 }
 /* ---------- reading answers ---------- */
 const KINDEXT = { python: "py", py: "py", javascript: "js", js: "js", typescript: "ts", ts: "ts", html: "html", css: "css", json: "json", csv: "csv", bash: "sh", sh: "sh", powershell: "ps1", bat: "bat", sql: "sql", java: "java", c: "c", cpp: "cpp", go: "go", rust: "rs", ruby: "rb", yaml: "yml", yml: "yml", xml: "xml", markdown: "md", md: "md" };
-const bodyOf = (text) => text.replace(/^\s*[*`#]*\s*P\d+\s*[-‐‑−－ー–]\s*[0-9A-F]{6}[*`]*[ \t　]*(\n|$)/i, "").trim();
+const bodyOf = (text) => text.replace(/^\s*[*`#]*\s*P\d+\s*[-‐‑−－ー–]\s*[0-9A-F]{6}[*`]*[ \t　]*(\n|$)/i, "").replace(/\n[ \t　>*_`#「【]*作業状態[ \t　]*[:：][ \t　]*完了[ \t　*_`」】。.]*\s*$/, "").trim();
 /* The file name an AI wrote just above a code block, if it looks like one. */
 const nameNear = (box, n) => { const before = box.previousElementSibling?.textContent.trim().split("\n").pop() || "", m = before.match(/([\w\-ぁ-んァ-ヶ一-龠]+\.[A-Za-z0-9]{1,5})\s*[`」:：]*$/); return m ? m[1] : `code-${n + 1}.${KINDEXT[(box.dataset.lang || "").toLowerCase()] || "txt"}`; };
 function dress(root) {
@@ -513,7 +514,14 @@ const GO = {
   },
   revise: (d) => { const p = S.plans.find((x) => x.id === d.id); ask("直しに回す", [{ name: "note", label: "ひとこと（なくてもよい）", type: "area", tip: "作る人にだけ伝わる。例：半分の長さにして。2番の指摘は無視してよい。" }], "直しに回す", async (v) => { await act("revise", { id: d.id, ...v }); toast("直しに回した。", !p.go); return nextUp(d.id); }, { intro: "今の成果と、指摘と判定を渡して、直した版を作らせる。前の版も残る。" }); },
   report: (d) => report(d.id),
-  goset: async (d) => { await act("plan_edit", { id: d.id, go: Boolean(d.on) }); toast(d.on ? "自動で進める。" : "1段ずつ進める形に変えた。もう送った分は、そのまま返事を待つ。"); },
+  held: async (d) => {
+    const t = task(d.t), why = t.stages[d.r]?.[1] || "";
+    show(sheet(`${nameOf(d.r)}の、止めてある返事`, "", `<div class="notice"><p>${esc(why)}。</p></div>${t.sealed ? '<p class="quiet">独立した初見なので、全員の提出が揃うまで中身は開かない。</p>' : '<div class="doc" tabindex="0"></div>'}<p class="quiet">読んで問題がなければ、このまま使える。使うと、次の人に渡る。もう一度渡すと、枠をもう1回使う。</p>`,
+      btn("閉じる", "close") + btn("もう一度渡す", "packet", { r: d.r, t: d.t }) + btn("この返事を使う", "accept", { id: d.id }, "main")), true);
+    if (!t.sealed) { const box = $(".doc", dialog); box.innerHTML = MD.render((await call(`/api/text?kind=held&id=${d.id}`)).text); dress(box); }
+  },
+  accept: async (d) => { const r = await act("accept", { id: d.id }); told(r); return nextUp(task(r.task)?.plan); },
+  goset: async (d) => { await act("plan_edit", { id: d.id, go: Boolean(d.on) }); toast(d.on ? "自動で進める。" : "1段ずつ進める形に変えた。まだ送っていない分は取り消した。もう送った分は、返事を待つ。"); },
   goon: async (d) => { await act("plan_edit", { id: d.id, go: true }); toast("続きから進める。"); },
   planclose: async (d) => { const p = S.plans.find((x) => x.id === d.id); if (d.ok) { await act("plan_edit", { id: d.id, close: true }); dialog.close(); toast("完成にした。「課題」からいつでも読める。", true); } else ask("ここで終わりにする", [], "終わりにする", async () => { await act("plan_edit", { id: d.id, close: true }); toast("終わりにした。", true); }, { intro: `「${p.title}」の残りの段は取りやめる。ここまでの答えは残る。` }); },
   person: (d) => { const r = d.id ? person(d.id) : { isolation: "未検証" }; ask(d.id ? `${r.name}の設定・交代` : "研究員を登録する", [

@@ -107,10 +107,14 @@ class Sending(Auto):
         self.send((self.x, self.task(self.x)))
         self.assertEqual(self.lab.view()["researchers"][0]["chat"], "continue")
 
-    def test_answer_without_number_is_kept_and_marked(self):
+    def test_answer_without_number_waits_for_the_owner(self):
         self.plan(answer="番号を忘れた答え")
-        self.send((self.x, self.task(self.x)))
+        t = self.task(self.x)
+        self.send((self.x, t))
+        self.assertEqual(self.lab.s["submissions"], [])
+        self.a("accept", {"id": self.packet()["id"]})
         self.assertEqual(self.lab.s["submissions"][-1]["receipt"], "")
+        self.assertEqual(self.lab.stage(self.lab.get("tasks", t), self.x)[0], "review")
 
     def test_answer_is_kept_even_if_the_task_was_dropped_meanwhile(self):
         self.plan(slow=0.6)
@@ -129,6 +133,111 @@ class Sending(Auto):
         self.quiet()
         self.refused("取り消せる操作がない", "undo", {})
         self.assertEqual(len(self.lab.s["submissions"]), 1)
+
+
+class Finished(Auto):
+    """An answer that came back by itself goes on only if it says it is whole. Idea and first cases: version 1.1.1."""
+    def why(self, answer, step=""):
+        t = self.lab.get("tasks", self.task(self.x))
+        t["step"] = step
+        p = self.lab.inside("auto_begin", {"researcher": self.x, "task": t["id"]})
+        p = self.lab.get("packets", p["id"])
+        return self.lab.unfinished(p, answer.replace("@", f"{p['id']}-{p['code']}"))
+
+    def test_stops_what_is_not_whole(self):
+        for answer, words in (("作業に失敗しました。", "受領番号"), ("P999-FFFFFF\n成果\n作業状態：完了", "受領番号"), ("", "受領番号"),
+                              ("@\n一部", "途中で切れた"), ("@\n途中まで\n作業状態：未完了", "終わっていない"), ("@\n途中\n**作業状態：一部のみ**", "終わっていない"),
+                              ("@\n作業状態：完了", "中身がない"), ("@\n作業に失敗しました。\n作業状態：完了", "できなかった"),
+                              ("@\n申し訳ありませんが、対応できません。\n作業状態：完了", "できなかった"), ("@\nError: no access\n作業状態：完了", "できなかった"),
+                              ("@\n作業状態：未完了\n続きは次回\n作業状態：完了", "両方")):
+            self.assertIn(words, self.why(answer), answer)
+
+    def test_does_not_trip_over_ordinary_writing(self):
+        for answer in ("**@**\n本文\n作業状態：完了", "`@`\n\n本文\n\n**作業状態：完了**", "@\n本文\n「作業状態: 完了」。\n", "@\n```\n本文\n作業状態：完了\n```",
+                       "@\n```python\nerror = None\nfailed = 0\n```\n作業状態：完了", "@\n結果\nFailed: 0\nPassed: 12\n作業状態：完了", "@\nFailed: 0\n作業状態：完了",
+                       "@\n決めたこと\n保留\n来週決める\n作業状態：完了", "@\n弱点\n1. 前の実験は失敗しました。原因が書いていない\n2. 数が足りない\n作業状態：完了",
+                       "@\r\n本文\r\n作業状態：完了\r\n"):
+            self.assertEqual(self.why(answer), "", answer)
+
+    def test_a_judge_must_decide_and_say_why(self):
+        for answer, words in (("@\n判断が難しい\n作業状態：完了", "どちらか1つ"), ("@\n判定：合格か直しか迷う\n理由\n作業状態：完了", "どちらか1つ"),
+                              ("@\n判定：合格\n理由\n判定：直し\n作業状態：完了", "どちらか1つ"), ("@\n判定：合格\n作業状態：完了", "理由がない"),
+                              ("@\n**判定：合格**\n理由は十分\n作業状態：完了", ""), ("@\n## 判定：直し\n1. 根拠がない\n作業状態：完了", ""), ("@\n判定：直し。根拠が足りない\n作業状態：完了", "")):
+            found = self.why(answer, "judge")
+            self.assertTrue(words in found and bool(words) == bool(found), (answer, found))
+
+    def test_a_stopped_answer_goes_nowhere_until_the_owner_takes_it(self):
+        self.plan(answer="{code}\n半分だけの案", raw=True)
+        i = self.a("plan", {"title": "課題", "request": "x", "kind": "free", "go": True, "plan": [self.x], "make": [self.y]})["id"]
+        self.run_.advance()
+        self.quiet()
+        p = self.packet()
+        self.assertEqual((len(self.calls()), self.lab.s["submissions"], p["status"]), (1, [], "failed"))
+        self.assertIn("半分だけの案", self.lab.text("held", p["id"]))
+        q = next(q for q in self.lab.view()["queue"] if q["kind"] == "packet")
+        self.assertEqual(q["held"], p["id"])
+        self.plan()
+        self.a("accept", {"id": p["id"]})
+        self.run_.advance()
+        self.quiet()
+        self.assertEqual(len(self.calls()), 2)
+        self.assertIn("半分だけの案", self.calls()[-1]["text"])
+        self.refused("見つからない", "accept", {"id": p["id"]})
+        self.assertEqual(self.lab.view()["plans"][0]["state"], "ready", i)
+
+    def test_the_button_on_the_screen_also_moves_the_plan_on(self):
+        with mock.patch("runner.Runner.advance") as moved:
+            server, lab, token = serve(Path(self.tmp.name) / "web", 0)
+            self.addCleanup(lab.close)
+            self.addCleanup(server.server_close)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.shutdown)
+            before = moved.call_count
+            with mock.patch.object(Lab, "do_accept", lambda self, d: {}):
+                c = http.client.HTTPConnection("127.0.0.1", server.server_port)
+                c.request("POST", "/api/do/accept", "{}", {"X-Lab": token})
+                self.assertEqual(c.getresponse().status, 200)
+            self.assertEqual(moved.call_count, before + 1)
+
+    def test_a_stopped_answer_is_guarded_like_any_other(self):
+        self.plan(answer="途中", raw=True)
+        self.a("researcher", {"id": self.x, "name": "甲", "ai": "Codex", "auto": "codex", "max_calls": 1})
+        t = self.task(self.x, self.y, blind=True)
+        self.send((self.x, t))
+        p = self.packet()
+        with self.assertRaisesRegex(Refused, "揃うまで"):
+            self.lab.text("held", p["id"])
+        with self.assertRaisesRegex(Refused, "1回まで"):       # it did use one request
+            self.send((self.x, t))
+        f = self.lab.dir / p["held"]["file"]
+        old = f.read_bytes()
+        f.write_bytes("すり替え".encode())
+        self.assertIn("止めた返事", self.lab.verify()[0])
+        f.write_bytes(old)
+        self.assertTrue(self.a("accept", {"id": p["id"]})["sealed"])
+
+    def test_switching_going_on_off_takes_back_what_has_not_left(self):
+        self.plan(slow=0.8)
+        ids = [self.a("plan", {"title": n, "request": "x", "kind": "free", "go": True, "plan": [self.x], "make": [self.y]})["id"] for n in "あい"]
+        self.run_.advance()
+        self.until(lambda: self.calls())
+        for i in ids:
+            self.a("plan_edit", {"id": i, "go": False})
+        self.a("plan_edit", {"id": ids[1], "go": True})        # at once back on: the old request still does not leave
+        self.assertEqual(self.run_.recheck(), 1)
+        self.a("plan_edit", {"id": ids[1], "go": False})
+        self.quiet()
+        self.assertEqual((len(self.calls()), len(self.lab.s["submissions"])), (1, 1))     # what had left is still received
+
+    def test_answers_from_before_this_check_wait_for_a_person(self):
+        i = self.a("plan", {"title": "課題", "request": "x", "kind": "free", "plan": [self.x], "make": [self.y]})["id"]
+        self.send((self.x, self.lab.steps(self.lab.get("plans", i))[0]["id"]))
+        self.lab.s["submissions"][0].pop("completion_checked")
+        self.a("plan_edit", {"id": i, "go": True})
+        self.run_.advance()
+        self.quiet()
+        self.assertEqual(len(self.calls()), 1)
+        self.assertEqual([q["kind"] for q in self.lab.view()["queue"]], ["review"])
 
 
 class Money(Auto):
@@ -374,7 +483,7 @@ class Flow(Auto):
         self.assertEqual(self.plan_of(i)["state"], "closed")
 
     def test_sends_work_back_as_often_as_allowed_and_no_more(self):
-        self.plan(by=[[self.JUDGE, ["{code}\n判定：直し\n1. ここ", "{code}\n判定: 直し\n1. まだ", "{code}\n判定：合格"]], ["直した版の全文", ["{code}\n新しい版"]]])
+        self.plan(by=[[self.JUDGE, ["{code}\n判定：直し\n1. ここ", "{code}\n判定: 直し\n1. まだ", "{code}\n判定：合格\n直っている"]], ["直した版の全文", ["{code}\n新しい版"]]])
         i = self.start(rounds=1)
         self.assertEqual((self.plan_of(i)["round"], self.plan_of(i)["verdict"], self.plan_of(i)["state"]), (1, "直し", "ready"))
         again = next(c["text"] for c in self.calls() if "直した版の全文" in c["text"])
