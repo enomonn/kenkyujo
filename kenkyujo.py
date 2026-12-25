@@ -22,6 +22,7 @@ except ModuleNotFoundError as e:                  # the edition without automati
         def __init__(self, lab): self.lab = lab
         def view(self): return dict(on=False, tools={}, jobs=[], trouble="", home="", windows=os.name == "nt")
         def advance(self): self.lab.advance()
+        def recheck(self): return 0
         def stop(self, pid=None): return 0
         def close(self): pass
 
@@ -150,6 +151,9 @@ def handler(lab, token, port, runner):
                 if name == "/api/preview":
                     with lab.lock:
                         return {k: v for k, v in lab.build(data).items() if k not in ("base", "gave")}
+                if name == "/api/who":
+                    with lab.lock:
+                        return lab.who_gets_what()
                 if name.startswith("/api/auto/"):
                     return automatic(lab, runner, name[10:], data)
                 result = lab.act(name.removeprefix("/api/do/"), data)
@@ -157,7 +161,8 @@ def handler(lab, token, port, runner):
                     result["stopped"] = runner.stop()
                 if name[8:] in ("plan", "plan_edit", "revise", "decide", "task_status", "submit", "pause", "open_early"):
                     runner.advance()
-                return result
+                held = runner.recheck()
+                return {**result, "held": held} if held else result
             self.run(work)
 
     return H

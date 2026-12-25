@@ -26,7 +26,7 @@ async function call(path, body) {
   if (!res.ok) throw new Error(data.error);
   return data;
 }
-const act = async (name, body = {}) => { const r = await call("/api/do/" + name, body); await refresh(); return r; };
+const act = async (name, body = {}) => { const r = await call("/api/do/" + name, body); await refresh(); if (r.held) setTimeout(() => toast(`待っていた${r.held}件を、送らずに止めた。今の変更で、中身が合わなくなったため。`), 500); return r; };
 async function refresh() { S = await call("/api/state"); stale = false; draw(); watch(); }
 /* While something is being sent, look every few seconds. Never redraw under the owner's hands. */
 const busyHands = () => dialog.open || found || filter || picked.size || $("details.menu[open]");
@@ -98,6 +98,13 @@ function jobsBox() {
   if (!S.auto.jobs.length) return "";
   return `<div class="notice calm"><div class="head"><div><h3>自動で送っている</h3><ul>${S.auto.jobs.map((j) => { const p = S.packets.find((x) => x.id === j.id); return `<li>${p ? `${esc(nameOf(p.researcher))}「${esc(task(p.task)?.title)}」` : j.id}<span class="quiet">　${TOOLS[j.tool]}、${j.state === "sending" ? `${ago(j.at)}に開始` : "順番待ち"}</span></li>`; }).join("")}</ul></div>${btn(S.auto.jobs.length > 1 ? "全部中止する" : "中止する", "autostop")}</div></div>`;
 }
+/* Ask the plans themselves, before the button is pressed. The runner asks again right before each request. */
+async function money(tools) {
+  const box = $("#money"), says = Object.fromEntries(tools.map((t) => [t, null]));
+  const draw = () => { box.innerHTML = `<ul class="pick">${tools.map((t) => { const s = says[t]; return `<li><span><strong>${TOOLS[t]}</strong></span><span class="${s && s.state !== "ok" ? "error" : "quiet"}">${!s ? "枠とお金を確かめている…" : s.state === "ok" ? `枠は${s.used}%使用。追加のお金はかからない` : `今は送らない：${esc(s.words)}`}</span></li>`; }).join("")}</ul>`; };
+  if (!box) return; draw();
+  await Promise.all(tools.map(async (t) => { try { says[t] = await call("/api/auto/check", { tool: t }); } catch (e) { says[t] = { state: "no", words: e.message }; } if (dialog.contains(box)) draw(); }));
+}
 const autoReady = () => S.queue.filter((q) => q.kind === "packet" && q.auto && !q.failed && !q.halt);
 
 function results() {
@@ -120,11 +127,16 @@ const VIEWS = {
     const first = !S.researchers.length ? ["使っているAIを、研究員として登録する。", btn("研究員を登録する", "person", {}, "main")] : !S.tasks.length ? ["やりたいことを1つ書くと、案・作る・確認・判定の作業ができる。", btn("課題を始める", "plan", {}, "main") + btn("資料のフォルダを入れる", "files") + (!S.auto.on || S.researchers.some((r) => r.auto) ? "" : btn("自動で送る準備をする", "autosetup"))] : null;
     const problems = S.queue.filter((q) => q.kind === "problem").length, running = S.board.filter((b) => ["copied", "working", "running", "sealed", "submitted"].includes(b.state)).length, need = S.queue.length - problems;
     const cell = (n, w, to, c = "") => `<button type="button" class="${c} ${n ? "" : "zero"}" data-go="page" data-to="${to}"><strong>${n}</strong><span>${w}</span></button>`;
-    const many = autoReady(), lead = S.waiting || many.length;
+    const many = autoReady();
+    const hero = many.length ? { t: `${many.length}件を、AIへ自動で送れる`, w: many.map((q) => `${nameOf(q.researcher)}「${q.title}」`).slice(0, 3).join("、") + (many.length > 3 ? "ほか" : ""), b: btn(`自動で送る（${many.length}件）`, "autoall", {}, "main big") }
+      : S.waiting ? { t: "AIの返事が終わったら、取り込む", w: "返事を全部コピーしてから、右のボタンを押す。", b: btn("返事を取り込む", "take", {}, "main big") }
+      : S.queue.length ? { t: S.queue[0].title, w: S.queue[0].words, b: btn(...needButton(S.queue[0]), "main big"), q: S.queue[0] } : null;
+    const rest = S.queue.filter((q) => q !== hero?.q && !(many.length && many.includes(q)));
     return `<div class="head"><div><p>${hi}${S.lab.owner ? `、${esc(S.lab.owner)}` : ""}。</p><h2>${esc(S.lab.goal || "目標はまだ決めていない")}</h2><p class="quiet">${[S.lab.phase && esc(S.lab.phase), S.progress.all && `作業${S.progress.all}件のうち${S.progress.done}件が終了`].filter(Boolean).join("、")}</p></div>
-      <div class="row">${many.length ? btn(`自動で送る（${many.length}件）`, "autoall", {}, "main big") : ""}${S.waiting ? btn("返事を取り込む", "take", {}, many.length ? "big" : "main big") : ""}${S.researchers.length && S.tasks.length ? btn("課題を足す", "plan", {}, "big") : ""}</div></div>
+      <div class="row">${S.waiting && many.length ? btn("返事を取り込む", "take", {}, "big") : ""}${S.researchers.length && S.tasks.length ? btn("課題を足す", "plan", {}, "big") : ""}</div></div>
       ${first ? `<div class="notice calm"><h3>次にすること</h3><p>${first[0]}</p><div class="row">${first[1]}</div></div>` : `<div class="counts">${cell(need, "あなたの番", "home")}${cell(running, "進行中", "tasks")}${cell(problems, "問題あり", "tasks", "bad")}</div>`}
-      ${S.queue.length ? `<section><h3>あなたの番</h3><ul class="list need">${S.queue.map((q, i) => `<li class="${q.kind === "problem" ? "problem" : ""}"><div class="grow"><strong>${esc(q.title)}</strong><br><span class="quiet">${esc(q.words)}</span></div>${btn(...needButton(q), i === 0 && !lead ? "main" : "")}</li>`).join("")}</ul></section>` : S.tasks.length ? '<p class="quiet">今、あなたを待っているものはない。</p>' : ""}
+      ${hero && !first ? `<section class="next need ${hero.q?.kind === "problem" ? "problem" : ""}"><div class="grow"><p class="quiet">次にすること</p><strong>${esc(hero.t)}</strong><p class="quiet">${esc(hero.w)}</p></div>${hero.b}</section>` : ""}
+      ${rest.length ? `<section><h3>そのあと</h3><ul class="list need">${rest.map((q) => `<li class="${q.kind === "problem" ? "problem" : ""}"><div class="grow"><strong>${esc(q.title)}</strong><br><span class="quiet">${esc(q.words)}</span></div>${btn(...needButton(q))}</li>`).join("")}</ul></section>` : S.tasks.length && !hero ? '<p class="quiet">今、あなたを待っているものはない。</p>' : ""}
       ${S.plans.some((p) => p.state !== "closed") ? `<section><h3>進んでいる課題</h3><ul class="list task">${S.plans.filter((p) => p.state !== "closed").slice(-4).reverse().map(planItem).join("")}</ul></section>` : ""}
       ${S.board.length ? `<section><h3>研究員</h3><ul class="list people">${S.board.map((b) => `<li class="${b.state} ${b.state === "paused" ? "off" : ""}"><span class="dot"></span><span class="nm">${esc(nameOf(b.id))}</span><span class="st">${WORDS[b.state]}</span><span class="what">${b.title ? `${esc(b.title)}<br>` : ""}<span class="quiet">${b.state === "ready" ? "" : esc(b.words)}${b.since ? `${b.words.endsWith("。") ? "" : "、"}${ago(b.since)}` : ""}${b.more ? `　ほか${b.more}件` : ""}</span></span><span class="go">${peopleMenu(b)}</span></li>`).join("")}</ul></section>` : ""}
       ${S.ledger.length ? `<section><h3>最近の記録</h3><ul class="list log">${S.ledger.slice(0, 5).map((e) => logRow(e)).join("")}</ul></section>` : ""}`;
@@ -142,7 +154,7 @@ const VIEWS = {
   },
   materials() {
     const closed = S.materials.filter((m) => m.retired).length, all = S.materials.filter((m) => showOld || !m.retired);
-    return head("資料", `${all.length}件。見せる相手を決めていない資料は、誰にも渡らない。`, oldBtn(closed, "使わない資料") + btn("文章を貼って足す", "paste") + btn("フォルダやファイルを入れる", "files", {}, "main"))
+    return head("資料", `${all.length}件。見せる相手を決めていない資料は、誰にも渡らない。`, oldBtn(closed, "使わない資料") + (S.researchers.length ? btn("誰に何が渡るか", "who") : "") + btn("文章を貼って足す", "paste") + btn("フォルダやファイルを入れる", "files", {}, "main"))
       + (all.length ? `<input type="search" id="filter" value="${esc(filter)}" placeholder="名前や種類でしぼる" aria-label="名前や種類でしぼる" autocomplete="off"><div id="stock">${stock()}</div>` : empty("まだ資料がない。今ある研究のフォルダを、丸ごと入れられる。"));
   },
   memory() {
@@ -151,7 +163,7 @@ const VIEWS = {
       + (shown.length ? S.options.memory.filter((k) => shown.some((m) => m.kind === k)).map((k) => `<section><h3>${k}</h3><ul class="list">${shown.filter((m) => m.kind === k).map((m) => `<li class="${m.retired ? "off" : ""}"><div class="grow"><p>${esc(m.text)}</p><p class="quiet">${[m.source && `出どころ：${esc(m.source)}`, `見せる相手：${esc(audience(m.audience))}`].filter(Boolean).join("　")}</p></div>${menu([["直す", "memory", { id: m.id }], ...(m.past.length ? [[`前の内容を見る（${m.past.length}）`, "past", { id: m.id }]] : [])])}</li>`).join("")}</ul></section>`).join("") : empty("まだ何もない。決まったことと、失敗した方法から書くと、同じ失敗を頼まずに済む。"));
   },
   people() {
-    return head("研究員", "AIを替えても、履歴と担当はそのまま残る。", btn("研究員を登録する", "person", {}, "main"))
+    return head("研究員", "AIを替えても、履歴と担当はそのまま残る。", (S.researchers.length ? btn("誰に何が渡るか", "who") : "") + btn("研究員を登録する", "person", {}, "main"))
       + (S.researchers.length ? `<ul class="list task">${S.researchers.map((r) => { const good = S.options.proven.includes(r.isolation), bad = r.isolation === "情報漏れを確認", live = S.materials.filter((m) => !m.retired);
         return `<li class="${r.paused ? "off" : ""}"><div class="grow"><h3>${esc(r.name)}</h3><span class="mark ${bad ? "need" : good ? "good" : "warn"}">隔離：${r.isolation}${r.isolation === "未検証" ? "" : "（本人申告）"}</span>
         ${facts([["AI", [r.ai, r.model, r.effort].filter(Boolean).join("、")], ["担当", r.duty], ["判断の範囲", r.authority], ["渡し方", !S.auto.on ? "" : r.auto ? `${TOOLS[r.auto]}で自動で送る` : "コピーして貼る"], ["渡せる資料", `${live.length}件のうち${live.filter((m) => m.audience === "all" || m.audience.includes(r.id)).length}件`], ["今のチャット", r.auto ? "" : r.chat === "new" ? "何が届いているか未確認。次は新しいチャットへ全部渡す" : "届いたのを確認済み。次は変わった所だけ渡せる"], ["回数の上限", r.max_calls ? `1作業につき${r.max_calls}回` : ""], ["確かめ方", r.evidence], ["交代", r.history.map((h) => `${when(h.at)} ${h.from || "未設定"}から${h.to || "未設定"}へ`).join("\n")]])}</div>
@@ -275,7 +287,7 @@ function packetDialog(r0, t0, mode0) {
       field({ name: "task", label: "作業", type: "select", value: st.task, options: [["", "引き継ぎだけする"], ...tasksOf().map((t) => [t.id, t.title])] }),
       blind ? (can ? field({ name: "mode", label: "渡し方", type: "select", value: st.mode === "auto" ? "auto" : "new", options: [...auto, ["new", "新しいチャットに自分で貼る"]] }) : "") + '<p class="quiet">独立した初見なので、まっさらな状態のAIに渡す。最初に渡した時の依頼と資料の版で、全員分を固定する。</p>'
         : field({ name: "mode", label: can ? "渡し方" : "貼る先", type: "select", value: st.mode, options: [...auto, ["new", "新しいチャット（全部渡す）"], ...(r.chat === "continue" ? [["continue", "前と同じチャット（変わった所だけ）"]] : [])] }) + field({ name: "note", label: "ひとこと（なくてもよい）", type: "area", value: st.note })].join("");
-    if (st.mode === "auto") { go.hidden = false; only.hidden = true; return; }
+    if (st.mode === "auto") { form.insertAdjacentHTML("beforeend", '<div id="money"></div>'); money([r.auto]); go.hidden = false; only.hidden = true; return; }
     only.hidden = false; go.hidden = !chatOf(r); only.classList.toggle("main", go.hidden); only.textContent = go.hidden ? "コピーする" : "コピーだけする";
   }
   const lock = (on) => { go.disabled = only.disabled = on; };
@@ -430,13 +442,21 @@ const GO = {
   demo: async () => { await act("demo"); toast("見本を開いた。"); },
   leave: () => ask("見本を片づける", [], "片づけて始める", async () => { page = "home"; await act("leave_demo"); $("#top").innerHTML = ""; draw(); }, { intro: "見本のデータは、となりのフォルダに残る。そのあと、空の研究所から始まる。" }),
   autostop: async (d) => { const r = await call("/api/auto/stop", { id: d.id }); await refresh(); toast(r.stopped ? "中止した。送ったあとの分は、プランの枠を少し使っている。" : "もう終わっていた。"); setTimeout(() => refresh().catch(() => {}), 1200); },
+  who: async () => {
+    const w = await call("/api/who", {}), draw = (q) => { const words = q.toLowerCase().split(/\s+/).filter(Boolean), rows = w.rows.filter((r) => words.every((x) => `${r.name} ${r.kind}`.toLowerCase().includes(x)));
+      $("#who").innerHTML = rows.length ? `<table class="who-table"><thead><tr><th>資料と研究記憶</th>${w.people.map((p) => `<th>${esc(p.name)}<small>${esc(p.ai)}</small></th>`).join("")}</tr></thead><tbody>${rows.slice(0, 400).map((r) => `<tr><th>${esc(r.name)}<small>${esc(r.kind)}${r.must ? "、必ず渡す" : ""}</small></th>${w.people.map((p) => r.sees.includes(p.id) ? '<td class="yes">見せる</td>' : '<td class="no">見せない</td>').join("")}</tr>`).join("")}</tbody></table>${rows.length > 400 ? `<p class="quiet">ほか${rows.length - 400}件。名前でしぼってください。</p>` : ""}` : "<p>当てはまる物はない。</p>"; };
+    show(sheet("誰に何が渡るか", "「見せない」物は、名前も渡らない。", `<input type="search" id="who-q" placeholder="名前や種類でしぼる" aria-label="名前や種類でしぼる" autocomplete="off"><div class="table" id="who" tabindex="0"></div><p class="quiet">前の作業の答えに、見せない資料の中身が混ざるおそれがある時は、渡す前に別に知らせる。</p>`, btn("閉じる", "close", {}, "main")), "full");
+    $("#who-q").addEventListener("input", (e) => draw(e.target.value)); draw("");
+  },
   autoall: () => {
     const list = autoReady(), missing = [...new Set(list.map((q) => q.auto))].filter((t) => !S.lab.auto_ok[t]); if (missing.length) return GO.autosetup();
-    ask("自動で送る", [{ type: "html", name: "", html: `<ul class="list">${list.map((q) => `<li><div class="grow"><strong>${esc(q.title)}</strong><br><span class="quiet">${esc(nameOf(q.researcher))}　${TOOLS[q.auto]}</span></div>${btn("中身を見る", "packet", { r: q.researcher, t: q.id })}</li>`).join("")}</ul><p class="quiet">見せてよい資料と依頼が、${[...new Set(list.map((q) => q.auto === "codex" ? "OpenAI" : "Anthropic"))].join("と")}へ送られる。使うのは定額プランの枠だけ。1件ごとに確かめて、追加のお金がかかりうる時は送らない。今日は${S.auto_today}回（上限${S.lab.auto_limit}回）。</p>` }], `${list.length}件を送る`, async () => {
+    ask("自動で送る", [{ type: "html", name: "", html: `<div id="money"></div><ul class="list">${list.map((q) => `<li><div class="grow"><strong>${esc(q.title)}</strong><br><span class="quiet">${esc(nameOf(q.researcher))}　${TOOLS[q.auto]}</span><div class="gives quiet" data-r="${q.researcher}" data-t="${q.id}">渡る資料を調べている…</div></div>${btn("中身を見る", "packet", { r: q.researcher, t: q.id })}</li>`).join("")}</ul><p class="quiet">見せてよい資料と依頼が、${[...new Set(list.map((q) => q.auto === "codex" ? "OpenAI" : "Anthropic"))].join("と")}へ送られる。使うのは定額プランの枠だけ。1件ごとに確かめて、追加のお金がかかりうる時は送らない。今日は${S.auto_today}回（上限${S.lab.auto_limit}回）。</p>` }], `${list.length}件を送る`, async () => {
       const r = await call("/api/auto/send", { items: list.map((q) => ({ researcher: q.researcher, task: q.id })) }); await refresh();
       if (!r.skipped.length) return void toast(`${r.sent.length}件を送り始めた。`);
       show(sheet(`${r.sent.length}件を送り始めた`, "", `<h3>送らなかった${r.skipped.length}件</h3><ul class="pick">${r.skipped.map((s) => `<li><span>${esc(task(s.task)?.title)}（${esc(nameOf(s.researcher))}）</span><span class="quiet">${esc(s.why)}</span></li>`).join("")}</ul>`, btn("閉じる", "close", {}, "main"))); return true;
     });
+    money([...new Set(list.map((q) => q.auto))]);
+    (async () => { for (const box of $$(".gives", dialog)) { let t; try { const b = await call("/api/preview", { researcher: box.dataset.r, task: box.dataset.t, mode: "new" }), on = b.materials.filter((m) => m.on).map((m) => m.name); t = `渡る資料：${on.length ? `${on.slice(0, 4).join("、")}${on.length > 4 ? `、ほか${on.length - 4}件` : ""}` : "なし"}${b.answers ? `　前の答え：${b.answers}件` : ""}　約${num(b.counts.total)}トークン${b.warnings.length || b.leaks.length ? "　確かめることがあるので、まとめては送らない" : ""}`; } catch (e) { t = e.message; } if (!dialog.contains(box)) return; box.textContent = t; } })();
   },
   autosetup: () => {
     const win = S.auto.windows, INFO = {

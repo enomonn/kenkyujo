@@ -248,6 +248,35 @@ class Waiting(Auto):
                 self.assertNotIn(f"{who}{blind}.md", self.calls()[-1]["text"])
                 self.a("material", {"id": m, "retired": True})
 
+    def test_waiting_requests_are_held_the_moment_something_changes(self):
+        self.plan(slow=60)
+        m = self.material("m.md", "本文")
+        t = [self.task(self.x) for _ in range(3)]
+        other = self.task(self.y)
+        self.send(*[(self.x, i) for i in t], (self.y, other), wait=False)
+        self.until(lambda: len(self.calls()) == 2)
+        self.assertEqual(self.run_.recheck(), 0)
+        self.a("task", {"id": t[1], "title": "変えた", "request": "別", "assignees": [self.x]})
+        self.assertEqual(self.run_.recheck(), 1)               # only the one it concerns
+        self.a("material", {"id": m, "audience": [self.y]})
+        self.assertEqual(self.run_.recheck(), 1)
+        self.assertEqual([self.lab.stage(self.lab.get("tasks", i), self.x)[0] for i in t], ["running", "failed", "failed"])
+        self.assertEqual(self.run_.recheck(), 0)
+        self.assertEqual(len(self.calls()), 2)                  # what had already gone out is left alone
+        self.run_.stop()
+        self.quiet()
+
+    def test_the_overview_follows_the_same_rule_as_the_packets(self):
+        self.material("全員.md", "x")
+        self.material("甲だけ.md", "x", [self.x])
+        self.material("誰にも.md", "x", [])
+        self.a("memory", {"kind": "仮説", "text": "乙の記憶", "audience": [self.y]})
+        w = self.lab.who_gets_what()
+        self.assertEqual({r["name"]: r["sees"] for r in w["rows"]}, {"全員.md": [self.x, self.y], "甲だけ.md": [self.x], "誰にも.md": [], "乙の記憶": [self.y]})
+        for who in (self.x, self.y):
+            b = self.lab.build({"researcher": who, "task": None, "mode": "new"})
+            self.assertEqual({m["name"] for m in b["materials"]}, {r["name"] for r in w["rows"] if who in r["sees"] and r["name"].endswith(".md")})
+
     def test_fixed_conditions_never_outlive_a_permission(self):
         m = self.material("m.md", "SECRET-M")
         k = self.a("memory", {"kind": "仮説", "text": "SECRET-K", "audience": "all"})["id"]

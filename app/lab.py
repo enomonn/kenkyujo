@@ -33,7 +33,7 @@ SKIP_FOLDERS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".idea",
 SECRET_FILES = re.compile(r"(^|/)(\.env(\..*)?|id_[a-z0-9]+|credentials(\.json)?|.*\.(pem|key|pfx|p12|kdbx))$", re.I)
 
 
-VERSION = "1.0"
+VERSION = "1.1"
 
 
 class Refused(Exception):
@@ -831,6 +831,13 @@ class Lab:
         if hidden:
             self.s["cleared"].append({"at": now(), "answer": answer, "researcher": rid, "hidden": hidden})
 
+    def who_gets_what(self):
+        """Every live material and memory against every researcher: the same rule that writes the packets."""
+        items = [dict(id=m["id"], name=m["name"], kind=m["kind"], must=m["required"], item=m) for m in self.s["materials"] if not m["retired"]]
+        items += [dict(id=k["id"], name=k["text"][:60], kind=f"研究記憶：{k['kind']}", must=False, item=k) for k in self.s["memory"]]
+        return {"people": [{"id": r["id"], "name": r["name"], "ai": r["ai"]} for r in self.s["researchers"]],
+                "rows": [{**{k: v for k, v in i.items() if k != "item"}, "sees": [r["id"] for r in self.s["researchers"] if self.allowed(i["item"], r["id"])]} for i in items]}
+
     def leaks(self, x, rid):
         """Things behind this answer that `rid` may not see, unless the owner has already read it and said yes."""
         found = self.origins(x, rid)
@@ -978,11 +985,9 @@ class Lab:
             asked = self.get("packets", pid)["asked"]
             return asked["model"], asked["effort"]
 
-    def auto_started(self, d):
-        """The last look, taken in one step with marking it as sent. While the packet waited, permissions, materials,
-        the request or the people may have changed. It is written again under today's rules, and goes out only if
-        not one character differs."""
-        p = self.get("packets", d["id"])
+    def still_right(self, p):
+        """While a packet waited, permissions, materials, the request or the people may have changed. It is written again
+        under today's rules, and is right only if not one character differs. Returns that text, or says what changed."""
         r, asked = self.get("researchers", p["researcher"]), p["asked"]
         if r["auto"] != p["via"]:
             raise Refused("待っている間に渡し方が変わったので、送らなかった。")
@@ -996,6 +1001,24 @@ class Lab:
         text = self.sign(fresh["text"], p["id"], p["code"])
         if sha(text) != p["sha"]:
             raise Refused("待っている間に、見せてよい資料か、依頼の内容が変わった。古い文は送っていない。もう一度渡すと、今の内容で作り直す。")
+        return text
+
+    def outdated(self, pid):
+        """Why a waiting packet may no longer go out, or an empty string."""
+        with self.lock:
+            p = self.get("packets", pid)
+            if p["status"] != "running" or p["started"]:
+                return ""
+            try:
+                self.still_right(p)
+            except Refused as e:
+                return str(e)
+            return ""
+
+    def auto_started(self, d):
+        """The last look, taken in one step with marking it as sent."""
+        p = self.get("packets", d["id"])
+        text = self.still_right(p)
         p["started"] = now()
         self.commit("自動で送った", id=p["id"], researcher=p["researcher"], task=p["task"], sha=p["sha"])
         return {"text": text}

@@ -1,4 +1,4 @@
-# Kenkyujo（研究所）v1.0
+# Kenkyujo（研究所）v1.1
 
 **English:** Kenkyujo runs a small "lab" of AIs from your own computer. One AI plans, one makes, others look for weaknesses without seeing each other's answers, one gives a verdict, and the work goes back for correction if needed. Each role only ever receives the materials you allow, and the software stops when an answer written from hidden material is about to be passed on. It can drive Codex and Claude Code on your own flat-rate plans, and refuses to send anything unless it can confirm that no extra charge is possible. Python standard library only, plain files, MIT. The screens are in Japanese for now.
 
@@ -23,6 +23,7 @@
 渡す文の最後に**受領番号**が入っている。AIが返事に書いてくるので、誰のどの作業の答えかは自動で決まる。
 
 ### 見せる相手と、引用の見張り
+- 「資料」と「研究員」の画面の「誰に何が渡るか」で、全員分を一覧で見られる。
 - 見せない資料は、名前も渡らない。見せる相手を決めていない資料は、誰にも渡らない。
 - 見せない資料を読んで書かれた答えを、ほかの人に渡すときは、止めて知らせる。答えを資料に変えても、何段つながっても、元をたどる。同じ文が混ざっていれば、その部分も出す。言い換えられた内容までは分からない。
 
@@ -53,7 +54,7 @@
 ただし、ChatGPTの**クレジットの自動購入**が入かどうかは、ソフトからは読めない。準備の画面で、自分で見て印をつけるまでは使えない。
 
 ### 待っている間に条件が変わったとき
-送る直前に、その時点の見せてよい資料・記憶・依頼・承認・担当で文を作り直し、順番待ちに入れた文と1文字でも違えば**送らない**。「もう一度」を押すと、今の内容で作り直す。
+見せる相手や依頼を変えると、合わなくなった送信待ちは、その場で止まる。さらに、送る直前に、その時点の見せてよい資料・記憶・依頼・承認・担当で文を作り直し、順番待ちに入れた文と1文字でも違えば**送らない**。「もう一度」を押すと、今の内容で作り直す。
 送り終わった分は取り消せない。
 
 ### 送られる物

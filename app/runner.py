@@ -295,6 +295,23 @@ class Runner:
     def advance(self):
         self.lab.advance(self.add)
 
+    def recheck(self):
+        """After any change: take out of the line, at once, whatever may no longer go out as it was written."""
+        with self.guard:
+            line = [(t, p) for t in TOOLS for p in self.wait[t]]
+        held = 0
+        for tool, pid in line:
+            words = self.lab.outdated(pid)
+            if not words:
+                continue
+            with self.guard:
+                if pid not in self.wait[tool]:
+                    continue                     # its turn has just come: the last look before sending will stop it
+                self.wait[tool].remove(pid)
+            self.lab.inside("auto_failed", {"id": pid, "why": words})
+            held += 1
+        return held
+
     def drop(self, tool, words):
         with self.guard:
             rest, self.wait[tool] = self.wait[tool], []
